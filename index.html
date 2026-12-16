@@ -81,6 +81,7 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 <style>
 .top{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:760px;z-index:15;padding-top:env(safe-area-inset-top);background:var(--bg);box-shadow:0 6px 16px -10px rgba(36,28,18,.35)}
 .banner{display:block;width:100%;height:auto}
+header.top.nobanner .banner{display:none}
 .hdrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 8px}
 .hdrow small{display:block;color:var(--mu);font-size:12.5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hdbtns{display:flex;gap:6px;flex:none}
@@ -853,7 +854,7 @@ function renderDock(){
   $('#dock').innerHTML=TABS.map(([t,l,i])=>`<button data-act="tab" data-t="${t}" ${S.tab===t?'aria-current="page"':''}>${ic(i,22)}<span>${l}</span></button>`).join('');
   TABS.forEach(([t])=>{$('#v-'+t).hidden=S.tab!==t});
 }
-function setTab(t){S.tab=t;$('#toast').hidden=true;renderDock();window.scrollTo(0,0);if(t==='plan')renderPlan();if(t==='train')renderTrain()}
+function setTab(t){S.tab=t;$('#toast').hidden=true;renderDock();$('header.top').classList.toggle('nobanner',t==='coach');syncHeaderH();window.scrollTo(0,0);if(t==='plan')renderPlan();if(t==='train')renderTrain()}
 
 /* ---------- giorni ---------- */
 function dayBar(){
