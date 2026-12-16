@@ -81,15 +81,15 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 <style>
 .top{max-width:760px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .top>div:first-child{min-width:0;flex:1 1 auto}
-.brand{display:flex;align-items:center;gap:8px;font:900 clamp(22px,8vw,44px)/.85 var(--fd);letter-spacing:.01em;text-transform:uppercase;min-width:0}
+.brand{display:flex;align-items:center;gap:10px;font:900 clamp(22px,8vw,44px)/.85 var(--fd);letter-spacing:.01em;text-transform:uppercase;min-width:0}
 .brand span{color:var(--ac)}
-.bmark{color:var(--ac);flex:none}
+.bmark{flex:none;width:46px;height:46px;border-radius:14px;box-shadow:0 2px 6px rgba(36,28,18,.22)}
 .top small{display:block;color:var(--mu);font-size:12.5px;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hdbtns{display:flex;gap:6px;flex:none}
 #vbtn[aria-pressed=true]{background:var(--ac);color:var(--ac-ink)}
 </style>
 <header class="top">
-  <div><div class="brand"><svg class="bmark" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5M6.2 7.5v9M9 12h6M17.8 7.5v9M20 9.5v5"/></svg>AllenaTano<span>.</span></div><small>Attrezzi, carichi e un coach che parla</small></div>
+  <div><div class="brand"><img class="bmark" src="icon-192.png" alt="" aria-hidden="true">AllenaTano<span>.</span></div><small>Attrezzi, carichi e un coach che parla</small></div>
   <div class="hdbtns">
     <button class="iconb" id="bkbtn" data-act="backup" aria-label="Backup della scheda"></button>
     <button class="iconb" id="instbtn" data-act="install" aria-label="Installa l'app sul telefono"></button>
@@ -816,7 +816,7 @@ function installHtml(){
   if(iOS)steps=`<ol class="insteps"><li>Apri questa pagina in <b>Safari</b> (non dentro l'app Claude).</li><li>Tocca l'icona <b>Condividi</b> nella barra in basso.</li><li>Scorri e scegli <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>.</li></ol><p class="hint">Da quel momento l'icona di AllenaTano sta sulla tua Home e si apre a schermo intero, come un'app vera.</p>`;
   else if(android)steps=`<ol class="insteps"><li>Apri questa pagina in <b>Chrome</b> (non dentro l'app Claude).</li><li>Tocca i tre puntini in alto a destra.</li><li>Scegli <b>Aggiungi a schermata Home</b> o <b>Installa app</b>, se compare.</li></ol><p class="hint">Su alcuni telefoni Android l'icona può ancora aprirsi dentro Chrome invece che a schermo intero: dipende dal telefono, non manca nulla da fare.</p>`;
   else steps=`<p class="hint">Apri questo indirizzo dal browser del telefono (Safari su iPhone, Chrome su Android), poi usa "Aggiungi alla schermata Home" dal suo menu.</p>`;
-  return `<div class="sh-h"><div><h3>Installa AllenaTano</h3><p>La metti sulla schermata Home come un'app, senza passare dall'App Store.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>${steps}
+  return `<div style="text-align:center;margin:4px 0 14px"><img src="icon-512.png" alt="" width="96" height="96" style="border-radius:24px;box-shadow:0 4px 14px rgba(36,28,18,.28)"></div><div class="sh-h"><div><h3>Installa AllenaTano</h3><p>La metti sulla schermata Home come un'app, senza passare dall'App Store.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>${steps}
   <div class="row"><button class="btn ghost" data-act="shclose" style="flex:1">Ho capito</button></div>`;
 }
 
