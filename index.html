@@ -867,15 +867,19 @@ const cap=async n=>{try{return window.claude?await window.claude.use(n):null}cat
 
 /* ---------- coach via Gemini (quando l'app è fuori da Claude) ---------- */
 const GKEY='allenatano_gemini_key';
+const GMKEY='allenatano_gemini_model';
 const getGK=()=>{try{return(localStorage.getItem(GKEY)||'').trim()}catch(e){return ''}};
 const setGK=k=>{try{k?localStorage.setItem(GKEY,k):localStorage.removeItem(GKEY)}catch(e){}};
+const getGM=()=>{try{return localStorage.getItem(GMKEY)==='pro'?'pro':'flash'}catch(e){return 'flash'}};
+const setGM=m=>{try{localStorage.setItem(GMKEY,m==='pro'?'pro':'flash')}catch(e){}};
 async function geminiRaw(prompt,json){
   const key=getGK();if(!key)throw Object.assign(new Error('no key'),{code:'no_key'});
+  const model=getGM()==='pro'?'gemini-pro-latest':'gemini-flash-latest';
   const body={contents:[{role:'user',parts:[{text:prompt}]}]};
   if(json)body.generationConfig={responseMimeType:'application/json'};
   let res;
   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),15000);
-  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body),signal:ctrl.signal})}
+  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body),signal:ctrl.signal})}
   catch(e){
     if(e&&e.name==='AbortError')throw Object.assign(new Error('timeout'),{code:'timeout'});
     throw Object.assign(new Error('rete'),{code:'network'});
@@ -908,6 +912,9 @@ function gmKeyHtml(){
   <input class="inp" id="gmin" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Incolla qui la chiave API di Gemini" value="${esc(has?getGK():'')}">
   <p class="hint">Resta solo su questo telefono: viene usata per parlare direttamente con Google, non passa da nessun altro posto.</p>
   <div class="row" style="margin-top:12px">${has?`<button class="btn ghost" data-act="gmclear" style="flex:1">Rimuovi chiave</button>`:''}<button class="btn" data-act="gmsave" style="flex:1">Salva</button></div>
+  <div class="lbl" style="margin-top:14px">Modello</div>
+  <div class="chips"><button type="button" class="chip" data-act="gmmodel" data-v="flash" aria-pressed="${getGM()!=='pro'}">Veloce</button><button type="button" class="chip" data-act="gmmodel" data-v="pro" aria-pressed="${getGM()==='pro'}">Più potente</button></div>
+  <p class="hint">Veloce (Gemini Flash) risponde prima. Più potente (Gemini Pro) ragiona meglio sulla scheda ma è più lento; serve un account Google con abbonamento Google AI Pro/Ultra o fatturazione attiva, altrimenti il coach segnala che il modello non è disponibile.</p>
   <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="gmtest" style="flex:1">${ic('info',16)}Verifica connessione a Google</button></div>
   <p class="hint" id="gmtestres">Se il coach non risponde o ci mette troppo, usa questo per capire se il problema è la rete del telefono o la chiave Gemini.</p>`;
 }
@@ -1696,7 +1703,7 @@ async function sendChat(text){
     if(c==='not_granted')msg='Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.';
     else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.';
     else if(c==='bad_key')msg='La chiave Gemini non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
-    else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'.';
+    else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'. Prova a passare a "Veloce" nel riquadro del coach qui sopra.';
     else if(c==='network')msg='Non riesco a contattare Gemini da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
     else if(c==='timeout')msg='Gemini non ha risposto entro 15 secondi: da questa rete il telefono non riesce a raggiungere i server Google in tempo utile (rete lenta, VPN, o un filtro che blocca quel traffico). Prova "Verifica connessione" nel riquadro del coach qui sopra.';
     else msg='Gemini ha risposto con un errore'+(d?': '+d:'')+'. Riprova tra poco.';
@@ -1760,7 +1767,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
   }catch(e){
     btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';
     const c=e&&e.code,d=e&&e.detail;
-    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile'+(d?' ('+d+')':''):c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
+    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile con questa chiave: prova a passare a "Veloce" nelle impostazioni del coach':c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
   }
 }
 
@@ -1778,6 +1785,7 @@ const ACT={
   gmkey:()=>openSheet(gmKeyHtml(),'gmkey'),
   gmsave:()=>{const v=$('#gmin').value.trim();if(!v){toast('Incolla una chiave prima di salvare');return}setGK(v);closeSheet();toast('Chiave Gemini salvata');syncGmUi()},
   gmclear:()=>{setGK('');closeSheet();toast('Chiave Gemini rimossa');syncGmUi()},
+  gmmodel:b=>{setGM(b.dataset.v);$('#sh').innerHTML=gmKeyHtml()},
   gmtest:async b=>{
     const out=$('#gmtestres');if(!b||!out)return;
     b.disabled=true;const old=b.innerHTML;b.innerHTML='Verifico…';
