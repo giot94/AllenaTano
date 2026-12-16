@@ -887,7 +887,7 @@ function renderGroups(){
   }).join('');
 }
 function cardHtml(e,on){
-  return `<div class="ex${on?' on':''}" data-k="${e.k}"><button class="exi" data-act="tech2" data-id="${e.id}" aria-label="Come si esegue ${esc(e.n)}">${ic('info',16)}</button><button class="extog" data-act="toggle" data-id="${e.id}" aria-pressed="${on}"><span class="tx"><span class="nm">${esc(e.n)}</span><span class="at">${esc(e.a)} · ${KN[e.k]}</span></span><span class="ck">${ic('check',16)}</span></button></div>`;
+  return `<div class="ex${on?' on':''}" data-k="${e.k}" data-id="${e.id}"><button class="exi" data-act="tech2" data-id="${e.id}" aria-label="Come si esegue ${esc(e.n)}">${ic('info',16)}</button><button class="extog" data-act="toggle" data-id="${e.id}" aria-pressed="${on}"><span class="tx"><span class="nm">${esc(e.n)}</span><span class="at">${esc(e.a)} · ${KN[e.k]}</span></span><span class="ck">${ic('check',16)}</span></button></div>`;
 }
 function renderList(){
   const have=new Set(curDay().items.map(i=>i.id));
@@ -903,7 +903,7 @@ function renderList(){
 function renderCatalog(){renderKinds();renderGroups();renderList()}
 function marks(){
   const have=new Set(curDay().items.map(i=>i.id));
-  document.querySelectorAll('#list .ex').forEach(b=>{const on=have.has(b.dataset.id);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  document.querySelectorAll('#list .ex').forEach(b=>{const on=have.has(b.dataset.id);b.classList.toggle('on',on);const t=b.querySelector('.extog');if(t)t.setAttribute('aria-pressed',on)});
 }
 
 /* ---------- scheda ---------- */
