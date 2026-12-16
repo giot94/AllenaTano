@@ -79,21 +79,22 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 </style>
 
 <style>
-.top{max-width:760px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.top>div:first-child{min-width:0;flex:1 1 auto}
-.brand{display:flex;align-items:center;gap:10px;font:900 clamp(22px,8vw,44px)/.85 var(--fd);letter-spacing:.01em;text-transform:uppercase;min-width:0}
-.brand span{color:var(--ac)}
-.bmark{flex:none;width:46px;height:46px;border-radius:14px;box-shadow:0 2px 6px rgba(36,28,18,.22)}
-.top small{display:block;color:var(--mu);font-size:12.5px;margin-top:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.top{max-width:760px;margin:0 auto;padding-top:env(safe-area-inset-top);background:var(--bg)}
+.banner{display:block;width:100%;height:auto}
+.hdrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 8px}
+.hdrow small{display:block;color:var(--mu);font-size:12.5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hdbtns{display:flex;gap:6px;flex:none}
 #vbtn[aria-pressed=true]{background:var(--ac);color:var(--ac-ink)}
 </style>
 <header class="top">
-  <div><div class="brand"><img class="bmark" src="icon-192.png" alt="" aria-hidden="true">AllenaTano<span>.</span></div><small>Attrezzi, carichi e un coach che parla</small></div>
-  <div class="hdbtns">
-    <button class="iconb" id="bkbtn" data-act="backup" aria-label="Backup della scheda"></button>
-    <button class="iconb" id="instbtn" data-act="install" aria-label="Installa l'app sul telefono"></button>
-    <button class="iconb" id="vbtn" data-act="voice" aria-pressed="true" aria-label="Voce del coach attiva"></button>
+  <img class="banner" src="banner.jpg" width="1600" height="900" alt="AllenaTano — il tuo personal trainer">
+  <div class="hdrow">
+    <small>Attrezzi, carichi e un coach che parla</small>
+    <div class="hdbtns">
+      <button class="iconb" id="bkbtn" data-act="backup" aria-label="Backup della scheda"></button>
+      <button class="iconb" id="instbtn" data-act="install" aria-label="Installa l'app sul telefono"></button>
+      <button class="iconb" id="vbtn" data-act="voice" aria-pressed="true" aria-label="Voce del coach attiva"></button>
+    </div>
   </div>
 </header>
 
