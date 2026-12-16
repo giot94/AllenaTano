@@ -87,7 +87,7 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 .bannerwrap{position:relative;line-height:0}
 .banner{display:block;width:100%;height:auto}
 header.top.nobanner .bannerwrap{display:none}
-.hdrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 8px;background:var(--veil)}
+.hdrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 8px;background:var(--veil);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
 header.top.nobanner .hdrow{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;padding-top:14px;padding-bottom:12px}
 .hdrow small{display:block;color:var(--mu);font-size:12.5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hdwordmark{display:none;height:26px;width:auto;flex:none}
@@ -121,7 +121,7 @@ header.top.nobanner .hdrow small{display:none}
 .day em::before{content:"· "}
 .day.add{border-style:dashed;color:var(--mu)}
 .dl{padding:0 16px;margin:4px 0 6px;font:700 11px var(--ft);letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}
-.filters{position:sticky;top:0;z-index:5;background:linear-gradient(color-mix(in srgb,var(--bg) 40%,transparent) 78%,transparent);padding-top:6px}
+.filters{position:sticky;top:0;z-index:5;background:linear-gradient(color-mix(in srgb,var(--bg) 52%,transparent) 78%,transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);padding-top:6px}
 .search{margin:0 16px 10px;display:flex;align-items:center;gap:10px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:0 14px;color:var(--mu)}
 .search:focus-within{border-color:var(--ac)}
 .search input{flex:1;min-width:0;background:none;border:0;height:46px;outline:none;color:var(--tx)}
@@ -264,7 +264,7 @@ header.top.nobanner .hdrow small{display:none}
 <section class="view" id="v-train" hidden><div id="train"></div></section>
 
 <style>
-.coachhead{position:sticky;top:var(--hdh,0px);z-index:5;background:color-mix(in srgb,var(--bg) 35%,transparent);padding-bottom:2px;box-shadow:0 10px 14px -12px rgba(36,28,18,.3)}
+.coachhead{position:sticky;top:var(--hdh,0px);z-index:5;background:color-mix(in srgb,var(--bg) 48%,transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);padding-bottom:2px;box-shadow:0 10px 14px -12px rgba(36,28,18,.3)}
 .av{width:208px;height:272px;margin:4px auto 0;position:relative}
 .av .vgn{position:absolute;inset:-22px -10px 6px -10px;border-radius:46%;background:radial-gradient(60% 58% at 50% 38%,color-mix(in srgb,var(--ac) 10%,transparent),transparent 70%);pointer-events:none}
 .av .halo{position:absolute;inset:50% auto auto 50%;width:168px;height:168px;margin:-84px 0 0 -84px;border-radius:50%;border:3px solid var(--ac);opacity:0;pointer-events:none}
