@@ -264,7 +264,7 @@ header.top.nobanner .hdrow small{display:none}
 <section class="view" id="v-train" hidden><div id="train"></div></section>
 
 <style>
-.coachhead{position:sticky;top:var(--hdh,0px);z-index:5;background:color-mix(in srgb,var(--bg) 48%,transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);padding-bottom:10px}
+.coachhead{position:sticky;top:calc(var(--hdh,0px) - 4px);z-index:5;margin-top:-4px;padding-top:4px;background:color-mix(in srgb,var(--bg) 48%,transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);padding-bottom:10px}
 .av{width:208px;height:272px;margin:4px auto 0;position:relative}
 .av .vgn{position:absolute;inset:-22px -10px 6px -10px;border-radius:46%;background:radial-gradient(60% 58% at 50% 38%,color-mix(in srgb,var(--ac) 10%,transparent),transparent 70%);pointer-events:none}
 .av .halo{position:absolute;inset:50% auto auto 50%;width:168px;height:168px;margin:-84px 0 0 -84px;border-radius:50%;border:3px solid var(--ac);opacity:0;pointer-events:none}
