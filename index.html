@@ -929,11 +929,16 @@ async function testGoogleReachable(){
   }finally{clearTimeout(to)}
 }
 function setSpk(on){$('#v-coach').classList.toggle('spk',!!on);$('#status').textContent=on?'Sto parlando':busy?'Sto pensando':'Pronto'}
+function dedupeVoices(list){
+  const seen=new Set(),out=[];
+  list.forEach(v=>{if(!seen.has(v.name)){seen.add(v.name);out.push(v)}});
+  return out;
+}
 function sysItVoices(){
   try{
     const all=speechSynthesis.getVoices()||[];
     const it=all.filter(v=>/^it/i.test(v.lang));
-    return it.length?it:all;
+    return dedupeVoices(it.length?it:all);
   }catch(e){return []}
 }
 function populateVoiceSelect(){
@@ -945,8 +950,8 @@ function populateVoiceSelect(){
   const note=$('.vnote');
   if(!note)return;
   note.textContent=(voices.length&&/^it/i.test((voices[0]||{}).lang||''))
-    ?'Sono le voci italiane installate su questo telefono. Tocca Ascolta per sentirle. Se non trovi una voce maschile, su iPhone puoi scaricarne una da Impostazioni, Accessibilità, Contenuto vocale, Voci, Italiano.'
-    :'Il telefono non segnala voci italiane dedicate: il testo viene letto comunque in italiano con la voce di sistema. Su iPhone puoi scaricarne una da Impostazioni, Accessibilità, Contenuto vocale, Voci, Italiano.';
+    ?'Sono le voci italiane installate su questo telefono. Tocca Ascolta per sentirle. Se non trovi una voce maschile, su iPhone vai su Impostazioni, Accessibilità, Lettura e voce (o Contenuto letto ad alta voce sulle versioni più vecchie), Voci, Italiano: lì puoi ascoltare ogni voce disponibile e scaricarne una nuova prima di sceglierla.'
+    :'Il telefono non segnala voci italiane dedicate: il testo viene letto comunque in italiano con la voce di sistema. Su iPhone vai su Impostazioni, Accessibilità, Lettura e voce (o Contenuto letto ad alta voce sulle versioni più vecchie), Voci, Italiano per scaricarne una.';
 }
 function syncVoiceUi(){
   const b=$('#vbtn'),can=!!TTS||!ttsChecked||('speechSynthesis' in window);
