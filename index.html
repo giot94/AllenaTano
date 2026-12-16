@@ -290,6 +290,8 @@ header.top.nobanner .hdrow small{display:none}
 .vset input[type=range]{accent-color:var(--ac);width:110px}
 .vset .try{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--s1);font-weight:600}
 .vnote{text-align:center;color:var(--mu);font-size:12px;margin:2px 16px 0}
+.gmband{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px 0;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--ac) 12%,var(--s1));border:1px solid color-mix(in srgb,var(--ac) 30%,var(--line))}
+.gmband span{font-size:12.5px;color:var(--tx);flex:1}
 .insteps{padding-left:22px;margin-top:10px;display:flex;flex-direction:column;gap:10px}
 .insteps li{padding-left:4px}
 .qk{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
@@ -330,6 +332,7 @@ header.top.nobanner .hdrow small{display:none}
     <input id="vrate" type="range" min="0.8" max="1.3" step="0.05" value="1">
   </div>
   <p class="vnote">Le voci disponibili sono 4, preimpostate, senza un'opzione dedicata all'italiano: il testo viene letto comunque in italiano, con la pronuncia regolata di conseguenza, ma il timbro resta quello originale della voce. Tocca Ascolta su ciascuna e scegli quella che ti convince di più.</p>
+  <div class="gmband" id="gmband" hidden><span id="gmbandtxt"></span><button type="button" class="btn ghost sm" data-act="gmkey"><span id="gmbandbtn"></span></button></div>
   <div class="row" style="justify-content:flex-end;margin:0 16px 4px"><button type="button" class="btn ghost sm" data-act="clearchat"><span>Svuota chat</span></button></div>
   <div class="qk" id="qk"></div>
   <div class="log" id="log" aria-live="polite"></div>
@@ -796,6 +799,41 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 let TTS=null,ttsChecked=false,SAMPLE=null,DICT=null;
 const P={};
 const cap=async n=>{try{return window.claude?await window.claude.use(n):null}catch(e){return null}};
+
+/* ---------- coach via Gemini (quando l'app è fuori da Claude) ---------- */
+const GKEY='allenatano_gemini_key';
+const getGK=()=>{try{return(localStorage.getItem(GKEY)||'').trim()}catch(e){return ''}};
+const setGK=k=>{try{k?localStorage.setItem(GKEY,k):localStorage.removeItem(GKEY)}catch(e){}};
+async function geminiRaw(prompt,json){
+  const key=getGK();if(!key)throw Object.assign(new Error('no key'),{code:'no_key'});
+  const body={contents:[{role:'user',parts:[{text:prompt}]}]};
+  if(json)body.generationConfig={responseMimeType:'application/json'};
+  let res;
+  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+  catch(e){throw Object.assign(new Error('rete'),{code:'network'})}
+  if(!res.ok){const code=(res.status===400||res.status===403)?'bad_key':res.status===429?'rate_limited':'error';throw Object.assign(new Error('gemini '+res.status),{code})}
+  const data=await res.json().catch(()=>({}));
+  const parts=(data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+  const text=parts.map(p=>p.text||'').join('').trim();
+  if(!text)throw Object.assign(new Error('vuota'),{code:'error'});
+  return text;
+}
+function makeGeminiSample(){
+  const fn=async prompt=>({text:await geminiRaw(prompt,false)});
+  fn.json=async prompt=>{
+    const t=await geminiRaw(prompt,true);
+    try{return JSON.parse(t)}catch(e){const m=t.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw Object.assign(new Error('json'),{code:'error'})}
+  };
+  return fn;
+}
+function gmKeyHtml(){
+  const has=!!getGK();
+  return `<div class="sh-h"><div><h3>Coach fuori da Claude</h3><p>Collega una chiave Gemini gratuita per far rispondere il coach anche quando apri AllenaTano dall'icona sulla Home.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
+  <ol class="insteps"><li>Vai su <b>aistudio.google.com</b> con un account Google.</li><li>Crea una chiave API gratuita (voce <b>Get API key</b>).</li><li>Incollala qui sotto.</li></ol>
+  <input class="inp" id="gmin" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Incolla qui la chiave API di Gemini" value="${esc(has?getGK():'')}">
+  <p class="hint">Resta solo su questo telefono: viene usata per parlare direttamente con Google, non passa da nessun altro posto.</p>
+  <div class="row" style="margin-top:12px">${has?`<button class="btn ghost" data-act="gmclear" style="flex:1">Rimuovi chiave</button>`:''}<button class="btn" data-act="gmsave" style="flex:1">Salva</button></div>`;
+}
 function setSpk(on){$('#v-coach').classList.toggle('spk',!!on);$('#status').textContent=on?'Sto parlando':busy?'Sto pensando':'Pronto'}
 function syncVoiceUi(){
   const b=$('#vbtn'),can=!!TTS||!ttsChecked||('speechSynthesis' in window);
@@ -804,6 +842,14 @@ function syncVoiceUi(){
   b.innerHTML=ic(S.voice?'spk':'spkoff');
 }
 function stopSpeak(){try{TTS&&TTS.stop()}catch(e){}try{'speechSynthesis' in window&&speechSynthesis.cancel()}catch(e){}setSpk(false)}
+function syncGmUi(){
+  const band=$('#gmband');if(!band)return;
+  if(window.claude){band.hidden=true;return}
+  band.hidden=false;
+  const has=!!getGK();
+  $('#gmbandtxt').textContent=has?'Coach collegato a Gemini.':'Qui il coach risponde solo se colleghi una chiave Gemini gratuita.';
+  $('#gmbandbtn').textContent=has?'Gestisci':'Collega';
+}
 async function say(text){
   if(!S.voice||!text)return;
   text=String(text).replace(/[*_#`>]/g,'').replace(/\s+/g,' ').trim().slice(0,1900);if(!text)return;
@@ -899,6 +945,7 @@ function setTab(t){
   syncHeaderH();
   window.scrollTo(0,0);
   if(t==='plan')renderPlan();if(t==='train')renderTrain();
+  if(t==='coach')syncGmUi();
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}
 }
 
@@ -1333,7 +1380,9 @@ async function sendChat(text){
   $('#v-coach').classList.add('think');$('#status').textContent='Sto pensando';
   const fin=()=>{busy=false;$('#v-coach').classList.remove('think');if(!$('#v-coach').classList.contains('spk'))$('#status').textContent='Pronto'};
   let sample=SAMPLE;if(!sample){$('#status').textContent='Mi collego';sample=await P.sample}
-  if(!sample){const off='Le risposte del coach funzionano solo aprendo AllenaTano dentro Claude, non dall\'icona sulla Home. Da qui posso comunque leggerti la scheda e accompagnarti a voce durante l\'allenamento.';setMsg(m,off);fin();say(off);return}
+  const usingGemini=!sample&&!!getGK();
+  if(usingGemini)sample=makeGeminiSample();
+  if(!sample){const off='Qui il coach non può rispondere: serve aprire AllenaTano dentro Claude, oppure collegare una chiave Gemini gratuita (la trovi nel riquadro qui sopra). Intanto posso leggerti la scheda e accompagnarti a voce durante l\'allenamento.';setMsg(m,off);fin();say(off);return}
   const prompt=`${COACH}\n\nSCHEDA ATTUALE (dati dell'utente):\n${planContext()}\n\nCONVERSAZIONE RECENTE:\n${hist||'(nessuna)'}\n\nUTENTE: ${text}\n\nRispondi come Coach.`;
   try{
     const r=await sample(prompt,{cache:false,onText:({text:t})=>{if(t&&!/^Thinking/i.test(t))setMsg(m,t)}});
@@ -1341,8 +1390,8 @@ async function sendChat(text){
     setMsg(m,out);fin();say(out);
   }catch(e){
     const c=e&&e.code;
-    setMsg(m,c==='not_granted'?'Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.':c==='rate_limited'?'Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.':'Non sono riuscito a rispondere. Riprova tra poco.');
-    fin();
+    const msg=c==='not_granted'?'Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.':c==='rate_limited'?'Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.':c==='bad_key'?'La chiave Gemini non sembra valida. Controllala nel riquadro qui sopra, nella pagina del coach.':'Non sono riuscito a rispondere. Riprova tra poco.';
+    setMsg(m,msg);fin();say(msg);
   }
 }
 
@@ -1363,8 +1412,9 @@ async function generate(){
   const kinds=Object.keys(G.kinds).filter(k=>G.kinds[k]);
   if(!kinds.length){toast('Scegli almeno una categoria di attrezzi');return}
   const btn=$('#gb');btn.disabled=true;btn.textContent='Il coach sta preparando la scheda';
-  const sample=SAMPLE||await P.sample;
-  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Questa funzione serve Claude: apri AllenaTano da lì, non dall\'icona sulla Home');return}
+  let sample=SAMPLE||await P.sample;
+  if(!sample&&getGK())sample=makeGeminiSample();
+  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Questa funzione serve Claude, oppure una chiave Gemini collegata (riquadro nella pagina del coach)');return}
   const pool=CAT.filter(e=>kinds.includes(e.k));
   const cat=pool.map(e=>`${e.i}|${e.n}|${GN[e.g]}|${e.k}|${e.l}${e.hold?'H':''}`).join('\n');
   const prompt=`Sei un preparatore atletico. Crea una scheda di allenamento per la palestra.
@@ -1413,6 +1463,9 @@ const ACT={
   dayclear:()=>{undoSnap=snap();curDay().items=[];save();closeSheet();renderAll();toast('Giorno svuotato',[{t:'Annulla',fn:undo}])},
   shclose:closeSheet,shdone:closeSheet,
   install:()=>openSheet(installHtml(),'install'),
+  gmkey:()=>openSheet(gmKeyHtml(),'gmkey'),
+  gmsave:()=>{const v=$('#gmin').value.trim();if(!v){toast('Incolla una chiave prima di salvare');return}setGK(v);closeSheet();toast('Chiave Gemini salvata');syncGmUi()},
+  gmclear:()=>{setGK('');closeSheet();toast('Chiave Gemini rimossa');syncGmUi()},
   backup:()=>openSheet(backupHtml(),'backup'),
   bkcopy:copyBackup,
   bkrestore:()=>{const v=$('#bkin');restoreFromBackup(v?v.value.trim():'')},
@@ -1521,13 +1574,16 @@ $('#vtry').insertAdjacentHTML('afterbegin',ic('spk',15));
 $('[data-act="clearchat"]').insertAdjacentHTML('afterbegin',ic('trash',16));
 $('#avimg').src=COACH_IMG;
 $('#vsel').value=S.vname;$('#vrate').value=S.rate;
-renderDock();renderAll();renderQk();syncVoiceUi();
+renderDock();renderAll();renderQk();syncVoiceUi();syncGmUi();
 addMsg('c','Sono il tuo coach. Ti leggo la scheda, ti guido serie per serie, rispondo ai dubbi sui carichi e posso crearti una scheda da zero. Parla o scrivi.');
 if(!isStandalone()&&!localStorage.getItem('scheda-palestra-instnudge')){
   setTimeout(()=>{toast('Puoi mettere AllenaTano sulla Home del telefono come un\'app',[{t:'Installa',fn:()=>openSheet(installHtml(),'install')},{t:'Non ora',fn:()=>{}}],7000);try{localStorage.setItem('scheda-palestra-instnudge','1')}catch(e){}},1600);
 }
 if(isStandalone()&&!localStorage.getItem('scheda-palestra-bknudge')){
   setTimeout(()=>{toast('I dati salvati qui possono andare persi: tieni un backup della scheda.',[{t:'Backup',fn:()=>openSheet(backupHtml(),'backup')},{t:'Non ora',fn:()=>{}}],8000);try{localStorage.setItem('scheda-palestra-bknudge','1')}catch(e){}},1600);
+}
+if(!window.claude&&!getGK()&&!localStorage.getItem('scheda-palestra-gmnudge')){
+  setTimeout(()=>{toast('Vuoi che il coach risponda anche da qui? Collega una chiave Gemini gratuita.',[{t:'Collega',fn:()=>openSheet(gmKeyHtml(),'gmkey')},{t:'Non ora',fn:()=>{}}],8000);try{localStorage.setItem('scheda-palestra-gmnudge','1')}catch(e){}},9000);
 }
 
 P.tts=cap('tts').then(t=>{TTS=t;ttsChecked=true;if(t){try{t.onState(({state})=>setSpk(state==='speaking'))}catch(e){}}syncVoiceUi();return t});
