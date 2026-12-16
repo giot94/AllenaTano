@@ -298,6 +298,22 @@ header.top.nobanner .hdrow small{display:none}
 .wkpick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--s2);border-radius:12px;padding:10px 12px;width:100%;text-align:left;border:none;font-family:inherit;color:inherit;cursor:pointer}
 .wkpick .nm{font-weight:700;font-size:14px}
 .wkpick .at{font-size:12px;color:var(--mu)}
+.statempty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:30px 10px 10px;color:var(--mu)}
+.statempty svg{color:var(--ac)}
+.statempty p{max-width:280px;margin:0}
+.reclist{display:flex;flex-direction:column;gap:6px}
+.recrow{display:flex;align-items:center;gap:10px;background:var(--s2);border-radius:12px;padding:9px 12px}
+.rec-nm{flex:1;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-kg{flex:none;font:900 15px/1 var(--fd);color:var(--ks)}
+.rec-d{flex:none;font-size:11px;color:var(--mu);min-width:62px;text-align:right}
+.gvlist{display:flex;flex-direction:column;gap:8px}
+.gvrow{display:flex;align-items:center;gap:8px}
+.gv-nm{flex:none;width:98px;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv-bar{flex:1;height:8px;border-radius:4px;background:var(--s2);overflow:hidden}
+.gv-bar div{height:100%;background:var(--ac);border-radius:4px}
+.gv-v{flex:none;font-size:11px;color:var(--mu);min-width:56px;text-align:right}
+.histrow.legacy{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.hr-legacy{font-size:12px;color:var(--mu)}
 </style>
 <section class="view" id="v-train" hidden><div id="train"></div></section>
 
@@ -858,8 +874,12 @@ async function geminiRaw(prompt,json){
   const body={contents:[{role:'user',parts:[{text:prompt}]}]};
   if(json)body.generationConfig={responseMimeType:'application/json'};
   let res;
-  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
-  catch(e){throw Object.assign(new Error('rete'),{code:'network'})}
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),15000);
+  try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body),signal:ctrl.signal})}
+  catch(e){
+    if(e&&e.name==='AbortError')throw Object.assign(new Error('timeout'),{code:'timeout'});
+    throw Object.assign(new Error('rete'),{code:'network'});
+  }finally{clearTimeout(to)}
   if(!res.ok){
     let detail='';
     try{const eb=await res.json();detail=(eb&&eb.error&&eb.error.message)||''}catch(e){}
@@ -887,7 +907,19 @@ function gmKeyHtml(){
   <ol class="insteps"><li>Vai su <b>aistudio.google.com</b> con un account Google.</li><li>Crea una chiave API gratuita (voce <b>Get API key</b>).</li><li>Incollala qui sotto.</li></ol>
   <input class="inp" id="gmin" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Incolla qui la chiave API di Gemini" value="${esc(has?getGK():'')}">
   <p class="hint">Resta solo su questo telefono: viene usata per parlare direttamente con Google, non passa da nessun altro posto.</p>
-  <div class="row" style="margin-top:12px">${has?`<button class="btn ghost" data-act="gmclear" style="flex:1">Rimuovi chiave</button>`:''}<button class="btn" data-act="gmsave" style="flex:1">Salva</button></div>`;
+  <div class="row" style="margin-top:12px">${has?`<button class="btn ghost" data-act="gmclear" style="flex:1">Rimuovi chiave</button>`:''}<button class="btn" data-act="gmsave" style="flex:1">Salva</button></div>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="gmtest" style="flex:1">${ic('info',16)}Verifica connessione a Google</button></div>
+  <p class="hint" id="gmtestres">Se il coach non risponde o ci mette troppo, usa questo per capire se il problema è la rete del telefono o la chiave Gemini.</p>`;
+}
+async function testGoogleReachable(){
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),6000);
+  const t0=Date.now();
+  try{
+    await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store',signal:ctrl.signal});
+    return {ok:true,ms:Date.now()-t0};
+  }catch(e){
+    return {ok:false,ms:Date.now()-t0,aborted:e&&e.name==='AbortError'};
+  }finally{clearTimeout(to)}
 }
 function setSpk(on){$('#v-coach').classList.toggle('spk',!!on);$('#status').textContent=on?'Sto parlando':busy?'Sto pensando':'Pronto'}
 function syncVoiceUi(){
@@ -1462,6 +1494,31 @@ function histAgg(sinceStr){
   S.hist.forEach(h=>{if(h.d>=sinceStr){n++;min+=h.min||0;sets+=h.sets||0;vol+=h.vol||0;kcal+=h.kcal||0}});
   return {n,min,sets,vol:Math.round(vol),kcal:Math.round(kcal)};
 }
+function histAllTime(){return histAgg('0000-00-00')}
+function isLegacyHist(h){return (!h.ex||!h.ex.length)&&!h.sets&&!h.vol&&!h.kcal&&!h.min}
+function personalRecords(){
+  const map={};
+  const bump=(id,kg,d)=>{const cur=map[id];if(!cur||kg>cur.kg||(kg===cur.kg&&d>cur.d))map[id]={kg,d}};
+  S.hist.forEach(h=>{
+    if(h.ex&&h.ex.length)h.ex.forEach(e=>{if(e.kg!=null&&e.kg>0)bump(e.id,e.kg,h.d)});
+    else if(h.w)Object.keys(h.w).forEach(id=>{const v=h.w[id];if(Number.isFinite(v)&&v>0)bump(id,v,h.d)});
+  });
+  const out=Object.keys(map).map(id=>({ex:EX[id],kg:map[id].kg,d:map[id].d})).filter(r=>r.ex);
+  out.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  return out;
+}
+function groupVolume(sinceStr){
+  const vol={};
+  S.hist.forEach(h=>{
+    if(h.d<sinceStr||!h.ex)return;
+    h.ex.forEach(e=>{
+      const ex=EX[e.id];if(!ex||ex.l==='T')return;
+      const v=(e.sets||0)*(e.reps||0)*(e.kg||0);
+      if(v>0)vol[ex.g]=(vol[ex.g]||0)+v;
+    });
+  });
+  return Object.keys(vol).map(g=>({g,name:GN[g]||g,vol:vol[g]})).sort((a,b)=>b.vol-a.vol);
+}
 function exProgress(){
   const map={};
   S.hist.forEach(h=>{
@@ -1486,13 +1543,25 @@ function sparkSvg(pts){
   return `<svg viewBox="0 0 ${w} ${h}" class="spark" aria-hidden="true"><path d="${d}" fill="none"/></svg>`;
 }
 function statCard(label,a){
-  return `<div class="statcard"><div class="sc-n">${a.n}</div><div class="sc-l">${label}</div><div class="sc-row"><span><b>${fmtVol(a.vol)}</b>kg</span><span><b>${a.kcal}</b>kcal</span><span><b>${a.min}</b>min</span></div></div>`;
+  return `<div class="statcard"><div class="sc-n">${a.n}</div><div class="sc-l">${label}</div><div class="sc-row"><span><b>${fmtVol(a.vol)}</b>kg</span><span><b>${fmtVol(a.kcal)}</b>kcal</span><span><b>${fmtVol(a.min)}</b>min</span></div></div>`;
 }
 function statsHtml(){
-  const wk=histAgg(weekStartStr()),mo=histAgg(monthStartStr());
+  if(!S.hist.length){
+    return `<div class="sh-h"><div><h3>Statistiche</h3><p>Nessun allenamento registrato.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
+    <div class="statempty">${ic('chart',32)}<p>Finisci il tuo primo allenamento guidato: qui troverai volume, calorie, record personali e l'andamento dei pesi, allenamento dopo allenamento.</p></div>`;
+  }
+  const all=histAllTime(),wk=histAgg(weekStartStr()),mo=histAgg(monthStartStr());
   const list=S.hist.slice().reverse();
   const rows=list.slice(0,60).map(h=>{
     const d=WDN[h.day];
+    if(isLegacyHist(h)){
+      const names=Object.keys(h.w||{}).map(id=>EX[id]?EX[id].n:null).filter(Boolean);
+      return `<button type="button" class="histrow legacy" data-act="histview" data-i="${S.hist.indexOf(h)}">
+        <div class="hr-d">${fmtHistDate(h.d)}</div>
+        <div class="hr-t">${d?d.s:''}${h.tag?' · '+esc(h.tag):''} · prima delle statistiche dettagliate</div>
+        ${names.length?`<div class="hr-legacy">${names.map(esc).join(', ')}</div>`:''}
+      </button>`;
+    }
     return `<button type="button" class="histrow" data-act="histview" data-i="${S.hist.indexOf(h)}">
       <div class="hr-d">${fmtHistDate(h.d)}</div>
       <div class="hr-t">${d?d.s:''}${h.tag?' · '+esc(h.tag):''}</div>
@@ -1506,11 +1575,18 @@ function statsHtml(){
     const up=p.delta>0.01,down=p.delta<-0.01;
     return `<div class="progrow"><div class="pr-nm">${esc(p.ex.n)}</div>${sparkSvg(p.pts)}<div class="pr-d ${up?'up':down?'down':''}">${up?'+':''}${fmt(p.delta)} kg</div></div>`;
   }).join('');
-  return `<div class="sh-h"><div><h3>Statistiche</h3><p>${S.hist.length} allenamenti registrati.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
+  const recs=personalRecords().slice(0,14).map(r=>`<div class="recrow"><div class="rec-nm">${esc(r.ex.n)}</div><div class="rec-kg">${fmt(r.kg)} kg</div><div class="rec-d">${fmtHistDate(r.d)}</div></div>`).join('');
+  const gv=groupVolume(monthStartStr());
+  const gvMax=gv.length?gv[0].vol:0;
+  const gvRows=gv.map(g=>`<div class="gvrow"><span class="gv-nm">${esc(g.name)}</span><div class="gv-bar"><div style="width:${gvMax?Math.round(g.vol/gvMax*100):0}%"></div></div><span class="gv-v">${fmtVol(Math.round(g.vol))} kg</span></div>`).join('');
+  return `<div class="sh-h"><div><h3>Statistiche</h3><p>${S.hist.length} allenamenti registrati in tutto.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
+  <div style="margin:14px 0">${statCard('Da sempre',all)}</div>
   <div class="statgrid">${statCard('Questa settimana',wk)}${statCard('Questo mese',mo)}</div>
+  ${recs?`<div class="lbl" style="margin-top:18px">Record personali</div><div class="reclist">${recs}</div>`:''}
+  ${gvRows?`<div class="lbl" style="margin-top:18px">Volume per gruppo muscolare (questo mese)</div><div class="gvlist">${gvRows}</div>`:''}
   ${prog?`<div class="lbl" style="margin-top:18px">Andamento dei pesi</div><div class="proglist">${prog}</div>`:''}
   <div class="lbl" style="margin-top:18px">Allenamenti${list.length>60?' (ultimi 60)':''}</div>
-  ${rows?`<div class="histlist">${rows}</div>`:'<p class="hint">Finisci il tuo primo allenamento guidato per vedere qui le statistiche.</p>'}`;
+  <div class="histlist">${rows}</div>`;
 }
 function histDetailHtml(h){
   const d=WDN[h.day];
@@ -1622,6 +1698,7 @@ async function sendChat(text){
     else if(c==='bad_key')msg='La chiave Gemini non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
     else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'.';
     else if(c==='network')msg='Non riesco a contattare Gemini da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
+    else if(c==='timeout')msg='Gemini non ha risposto entro 15 secondi: da questa rete il telefono non riesce a raggiungere i server Google in tempo utile (rete lenta, VPN, o un filtro che blocca quel traffico). Prova "Verifica connessione" nel riquadro del coach qui sopra.';
     else msg='Gemini ha risposto con un errore'+(d?': '+d:'')+'. Riprova tra poco.';
     setMsg(m,msg);fin();say(msg);
   }
@@ -1683,7 +1760,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
   }catch(e){
     btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';
     const c=e&&e.code,d=e&&e.detail;
-    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile'+(d?' ('+d+')':''):c==='network'?'Non riesco a contattare Gemini da qui':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
+    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile'+(d?' ('+d+')':''):c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
   }
 }
 
@@ -1701,6 +1778,15 @@ const ACT={
   gmkey:()=>openSheet(gmKeyHtml(),'gmkey'),
   gmsave:()=>{const v=$('#gmin').value.trim();if(!v){toast('Incolla una chiave prima di salvare');return}setGK(v);closeSheet();toast('Chiave Gemini salvata');syncGmUi()},
   gmclear:()=>{setGK('');closeSheet();toast('Chiave Gemini rimossa');syncGmUi()},
+  gmtest:async b=>{
+    const out=$('#gmtestres');if(!b||!out)return;
+    b.disabled=true;const old=b.innerHTML;b.innerHTML='Verifico…';
+    const r=await testGoogleReachable();
+    b.disabled=false;b.innerHTML=old;
+    out.textContent=r.ok
+      ?('Google raggiungibile da qui in circa '+r.ms+' ms. Se il coach continua a non rispondere o ci mette troppo, il problema è più probabile nella chiave o nel servizio Gemini che nella rete.')
+      :(r.aborted?'Non riesco a raggiungere i server Google da qui entro 6 secondi: rete assente o troppo lenta, oppure qualcosa la blocca (VPN, filtro famiglia, rete aziendale o scolastica).':'Non riesco proprio a raggiungere i server Google da qui: controlla la connessione del telefono.');
+  },
   backup:()=>openSheet(backupHtml(),'backup'),
   bkcopy:copyBackup,
   bkrestore:()=>{const v=$('#bkin');restoreFromBackup(v?v.value.trim():'')},
