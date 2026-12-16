@@ -1333,7 +1333,7 @@ async function sendChat(text){
   $('#v-coach').classList.add('think');$('#status').textContent='Sto pensando';
   const fin=()=>{busy=false;$('#v-coach').classList.remove('think');if(!$('#v-coach').classList.contains('spk'))$('#status').textContent='Pronto'};
   let sample=SAMPLE;if(!sample){$('#status').textContent='Mi collego';sample=await P.sample}
-  if(!sample){setMsg(m,'In questa vista non riesco a collegarmi all\'assistente. Posso comunque leggerti la scheda e guidarti durante l\'allenamento.');fin();return}
+  if(!sample){const off='Le risposte del coach funzionano solo aprendo AllenaTano dentro Claude, non dall\'icona sulla Home. Da qui posso comunque leggerti la scheda e accompagnarti a voce durante l\'allenamento.';setMsg(m,off);fin();say(off);return}
   const prompt=`${COACH}\n\nSCHEDA ATTUALE (dati dell'utente):\n${planContext()}\n\nCONVERSAZIONE RECENTE:\n${hist||'(nessuna)'}\n\nUTENTE: ${text}\n\nRispondi come Coach.`;
   try{
     const r=await sample(prompt,{cache:false,onText:({text:t})=>{if(t&&!/^Thinking/i.test(t))setMsg(m,t)}});
@@ -1364,7 +1364,7 @@ async function generate(){
   if(!kinds.length){toast('Scegli almeno una categoria di attrezzi');return}
   const btn=$('#gb');btn.disabled=true;btn.textContent='Il coach sta preparando la scheda';
   const sample=SAMPLE||await P.sample;
-  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Il coach AI non è disponibile in questa vista');return}
+  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Questa funzione serve Claude: apri AllenaTano da lì, non dall\'icona sulla Home');return}
   const pool=CAT.filter(e=>kinds.includes(e.k));
   const cat=pool.map(e=>`${e.i}|${e.n}|${GN[e.g]}|${e.k}|${e.l}${e.hold?'H':''}`).join('\n');
   const prompt=`Sei un preparatore atletico. Crea una scheda di allenamento per la palestra.
