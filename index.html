@@ -764,7 +764,7 @@ function applyState(j){
     });
   }
   S.days=base;S.day=base.some(d=>d.id===j.day)?j.day:base[0].id;S.tday=S.day;
-  S.voice=j.voice!==false;S.vname=['buttery','airy','glassy','rounded'].includes(j.vname)?j.vname:'';S.rate=clamp(num(j.rate,1),.8,1.3);S.rest=Number.isFinite(j.rest)?clamp(Math.round(j.rest/5)*5,10,600):90;S.sysnotif=j.sysnotif===true&&typeof Notification!=='undefined'&&Notification.permission==='granted';S.bw=Number.isFinite(j.bw)?clamp(j.bw,30,200):75;
+  S.voice=j.voice!==false;S.vname=window.claude?(['buttery','airy','glassy','rounded'].includes(j.vname)?j.vname:''):(typeof j.vname==='string'?j.vname.slice(0,80):'');S.rate=clamp(num(j.rate,1),.8,1.3);S.rest=Number.isFinite(j.rest)?clamp(Math.round(j.rest/5)*5,10,600):90;S.sysnotif=j.sysnotif===true&&typeof Notification!=='undefined'&&Notification.permission==='granted';S.bw=Number.isFinite(j.bw)?clamp(j.bw,30,200):75;
   S.hist=Array.isArray(j.hist)?j.hist.filter(h=>h&&typeof h.w==='object').slice(-300).map(h=>({
     d:String(h.d||''),w:h.w,
     day:typeof h.day==='string'?h.day:'',
@@ -929,6 +929,25 @@ async function testGoogleReachable(){
   }finally{clearTimeout(to)}
 }
 function setSpk(on){$('#v-coach').classList.toggle('spk',!!on);$('#status').textContent=on?'Sto parlando':busy?'Sto pensando':'Pronto'}
+function sysItVoices(){
+  try{
+    const all=speechSynthesis.getVoices()||[];
+    const it=all.filter(v=>/^it/i.test(v.lang));
+    return it.length?it:all;
+  }catch(e){return []}
+}
+function populateVoiceSelect(){
+  if(window.claude)return;
+  const sel=$('#vsel');if(!sel)return;
+  const voices=sysItVoices(),cur=S.vname;
+  sel.innerHTML='<option value="">Predefinita del telefono</option>'+voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/^it/i.test(v.lang)?'':' · '+esc(v.lang)}</option>`).join('');
+  sel.value=voices.some(v=>v.name===cur)?cur:'';
+  const note=$('.vnote');
+  if(!note)return;
+  note.textContent=(voices.length&&/^it/i.test((voices[0]||{}).lang||''))
+    ?'Sono le voci italiane installate su questo telefono. Tocca Ascolta per sentirle. Se non trovi una voce maschile, su iPhone puoi scaricarne una da Impostazioni, Accessibilità, Contenuto vocale, Voci, Italiano.'
+    :'Il telefono non segnala voci italiane dedicate: il testo viene letto comunque in italiano con la voce di sistema. Su iPhone puoi scaricarne una da Impostazioni, Accessibilità, Contenuto vocale, Voci, Italiano.';
+}
 function syncVoiceUi(){
   const b=$('#vbtn'),can=!!TTS||!ttsChecked||('speechSynthesis' in window);
   b.hidden=!can;b.setAttribute('aria-pressed',S.voice);
@@ -951,7 +970,11 @@ async function say(text){
     try{const o={rate:S.rate,language:'it'};if(S.vname)o.voice=S.vname;await TTS.speak(text,o)}
     catch(e){if(e&&e.code==='not_granted'){TTS=null;syncVoiceUi()}}
   }else if(ttsChecked&&'speechSynthesis' in window){
-    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=S.rate;u.onstart=()=>setSpk(true);u.onend=u.onerror=()=>setSpk(false);speechSynthesis.speak(u)}catch(e){}
+    try{
+      speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';u.rate=S.rate;
+      if(S.vname){try{const v=speechSynthesis.getVoices().find(x=>x.name===S.vname);if(v){u.voice=v;u.lang=v.lang}}catch(e){}}
+      u.onstart=()=>setSpk(true);u.onend=u.onerror=()=>setSpk(false);speechSynthesis.speak(u)
+    }catch(e){}
   }
 }
 
@@ -1911,7 +1934,9 @@ $('#statbtn').innerHTML=ic('chart',20);
 $('#vtry').insertAdjacentHTML('afterbegin',ic('spk',15));
 $('[data-act="clearchat"]').insertAdjacentHTML('afterbegin',ic('trash',16));
 $('#avimg').src=COACH_IMG;
-$('#vsel').value=S.vname;$('#vrate').value=S.rate;
+if(window.claude)$('#vsel').value=S.vname;$('#vrate').value=S.rate;
+populateVoiceSelect();
+if(!window.claude&&'speechSynthesis' in window)speechSynthesis.onvoiceschanged=populateVoiceSelect;
 renderDock();renderAll();renderQk();syncVoiceUi();syncGmUi();
 addMsg('c','Sono il tuo coach. Ti leggo la scheda, ti guido serie per serie, rispondo ai dubbi sui carichi e posso crearti una scheda da zero. Parla o scrivi.');
 if(!isStandalone()&&!localStorage.getItem('scheda-palestra-instnudge')){
