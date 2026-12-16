@@ -811,11 +811,17 @@ async function geminiRaw(prompt,json){
   let res;
   try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
   catch(e){throw Object.assign(new Error('rete'),{code:'network'})}
-  if(!res.ok){const code=(res.status===400||res.status===403)?'bad_key':res.status===429?'rate_limited':'error';throw Object.assign(new Error('gemini '+res.status),{code})}
+  if(!res.ok){
+    let detail='';
+    try{const eb=await res.json();detail=(eb&&eb.error&&eb.error.message)||''}catch(e){}
+    const code=(res.status===400||res.status===403)?'bad_key':res.status===404?'not_found':res.status===429?'rate_limited':'error';
+    throw Object.assign(new Error('gemini '+res.status),{code,detail});
+  }
   const data=await res.json().catch(()=>({}));
-  const parts=(data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+  const cand=data&&data.candidates&&data.candidates[0];
+  const parts=(cand&&cand.content&&cand.content.parts)||[];
   const text=parts.map(p=>p.text||'').join('').trim();
-  if(!text)throw Object.assign(new Error('vuota'),{code:'error'});
+  if(!text){const r=cand&&cand.finishReason;throw Object.assign(new Error('vuota'),{code:'error',detail:r?'motivo: '+r:''})}
   return text;
 }
 function makeGeminiSample(){
@@ -1389,8 +1395,14 @@ async function sendChat(text){
     const out=String(r&&r.text||'').trim()||'Non ho una risposta utile. Riprova con una domanda più precisa.';
     setMsg(m,out);fin();say(out);
   }catch(e){
-    const c=e&&e.code;
-    const msg=c==='not_granted'?'Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.':c==='rate_limited'?'Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.':c==='bad_key'?'La chiave Gemini non sembra valida. Controllala nel riquadro qui sopra, nella pagina del coach.':'Non sono riuscito a rispondere. Riprova tra poco.';
+    const c=e&&e.code,d=e&&e.detail;
+    let msg;
+    if(c==='not_granted')msg='Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.';
+    else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.';
+    else if(c==='bad_key')msg='La chiave Gemini non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
+    else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'.';
+    else if(c==='network')msg='Non riesco a contattare Gemini da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
+    else msg='Gemini ha risposto con un errore'+(d?': '+d:'')+'. Riprova tra poco.';
     setMsg(m,msg);fin();say(msg);
   }
 }
@@ -1450,7 +1462,8 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
     if(nota){const m=addMsg('c',nota);say(nota)}
   }catch(e){
     btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';
-    toast(e&&e.code==='not_granted'?'Accesso al coach negato':e&&e.code==='rate_limited'?'Troppe richieste, riprova tra poco':'Non sono riuscito a creare la scheda. Riprova.');
+    const c=e&&e.code,d=e&&e.detail;
+    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile'+(d?' ('+d+')':''):c==='network'?'Non riesco a contattare Gemini da qui':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
   }
 }
 
