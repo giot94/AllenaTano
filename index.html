@@ -1730,7 +1730,7 @@ async function sendChat(text){
     const c=e&&e.code,d=e&&e.detail;
     let msg;
     if(c==='not_granted')msg='Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.';
-    else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo. Riprova tra qualche istante.';
+    else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo'+(d?' ('+d+')':'')+'. Riprova tra qualche istante, oppure passa a "Veloce" nelle impostazioni del coach se stavi usando "Più potente".';
     else if(c==='bad_key')msg='La chiave Gemini non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
     else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'. Prova a passare a "Veloce" nel riquadro del coach qui sopra.';
     else if(c==='network')msg='Non riesco a contattare Gemini da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
@@ -1796,7 +1796,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
   }catch(e){
     btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';
     const c=e&&e.code,d=e&&e.detail;
-    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco':c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile con questa chiave: prova a passare a "Veloce" nelle impostazioni del coach':c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
+    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco'+(d?' ('+d+')':''):c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile con questa chiave: prova a passare a "Veloce" nelle impostazioni del coach':c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
   }
 }
 
