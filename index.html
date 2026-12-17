@@ -869,10 +869,50 @@ const cap=async n=>{try{return window.claude?await window.claude.use(n):null}cat
 /* ---------- coach via Gemini (quando l'app è fuori da Claude) ---------- */
 const GKEY='allenatano_gemini_key';
 const GMKEY='allenatano_gemini_model';
+const GRKEY='allenatano_groq_key';
+const PRKEY='allenatano_ai_provider';
 const getGK=()=>{try{return(localStorage.getItem(GKEY)||'').trim()}catch(e){return ''}};
 const setGK=k=>{try{k?localStorage.setItem(GKEY,k):localStorage.removeItem(GKEY)}catch(e){}};
+const getGRK=()=>{try{return(localStorage.getItem(GRKEY)||'').trim()}catch(e){return ''}};
+const setGRK=k=>{try{k?localStorage.setItem(GRKEY,k):localStorage.removeItem(GRKEY)}catch(e){}};
 const getGM=()=>{try{return localStorage.getItem(GMKEY)==='pro'?'pro':'flash'}catch(e){return 'flash'}};
 const setGM=m=>{try{localStorage.setItem(GMKEY,m==='pro'?'pro':'flash')}catch(e){}};
+const getProv=()=>{
+  try{const v=localStorage.getItem(PRKEY);if(v==='groq'||v==='gemini')return v}catch(e){}
+  return getGRK()?'groq':(getGK()?'gemini':'groq');
+};
+const setProv=p=>{try{localStorage.setItem(PRKEY,p==='gemini'?'gemini':'groq')}catch(e){}};
+async function groqRaw(prompt,json){
+  const key=getGRK();if(!key)throw Object.assign(new Error('no key'),{code:'no_key'});
+  const model=getGM()==='pro'?'llama-3.3-70b-versatile':'llama-3.1-8b-instant';
+  const body={model,messages:[{role:'user',content:prompt}]};
+  if(json)body.response_format={type:'json_object'};
+  let res;
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),15000);
+  try{res=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(body),signal:ctrl.signal})}
+  catch(e){
+    if(e&&e.name==='AbortError')throw Object.assign(new Error('timeout'),{code:'timeout'});
+    throw Object.assign(new Error('rete'),{code:'network'});
+  }finally{clearTimeout(to)}
+  if(!res.ok){
+    let detail='';
+    try{const eb=await res.json();detail=(eb&&eb.error&&eb.error.message)||''}catch(e){}
+    const code=(res.status===401||res.status===403)?'bad_key':res.status===404?'not_found':res.status===429?'rate_limited':'error';
+    throw Object.assign(new Error('groq '+res.status),{code,detail});
+  }
+  const data=await res.json().catch(()=>({}));
+  const text=String((data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'').trim();
+  if(!text)throw Object.assign(new Error('vuota'),{code:'error'});
+  return text;
+}
+function makeGroqSample(){
+  const fn=async prompt=>({text:await groqRaw(prompt,false)});
+  fn.json=async prompt=>{
+    const t=await groqRaw(prompt,true);
+    try{return JSON.parse(t)}catch(e){const m=t.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw Object.assign(new Error('json'),{code:'error'})}
+  };
+  return fn;
+}
 async function geminiRaw(prompt,json){
   const key=getGK();if(!key)throw Object.assign(new Error('no key'),{code:'no_key'});
   const model=getGM()==='pro'?'gemini-pro-latest':'gemini-flash-latest';
@@ -907,23 +947,33 @@ function makeGeminiSample(){
   return fn;
 }
 function gmKeyHtml(){
-  const has=!!getGK();
-  return `<div class="sh-h"><div><h3>Coach fuori da Claude</h3><p>Collega una chiave Gemini gratuita per far rispondere il coach anche quando apri AllenaTano dall'icona sulla Home.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
-  <ol class="insteps"><li>Vai su <b>aistudio.google.com</b> con un account Google.</li><li>Crea una chiave API gratuita (voce <b>Get API key</b>).</li><li>Incollala qui sotto.</li></ol>
-  <input class="inp" id="gmin" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Incolla qui la chiave API di Gemini" value="${esc(has?getGK():'')}">
-  <p class="hint">Resta solo su questo telefono: viene usata per parlare direttamente con Google, non passa da nessun altro posto.</p>
+  const prov=getProv();
+  const key=prov==='groq'?getGRK():getGK();
+  const has=!!key;
+  const steps=prov==='groq'
+    ?`<ol class="insteps"><li>Vai su <b>console.groq.com</b> e registrati con un'email (gratis, nessuna carta).</li><li>Crea una chiave (voce <b>API Keys</b> → <b>Create API Key</b>).</li><li>Incollala qui sotto.</li></ol>`
+    :`<ol class="insteps"><li>Vai su <b>aistudio.google.com</b> con un account Google.</li><li>Crea una chiave API gratuita (voce <b>Get API key</b>).</li><li>Incollala qui sotto.</li></ol>`;
+  return `<div class="sh-h"><div><h3>Coach fuori da Claude</h3><p>Collega una chiave gratuita per far rispondere il coach anche quando apri AllenaTano dall'icona sulla Home.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
+  <div class="lbl">Servizio</div>
+  <div class="chips"><button type="button" class="chip" data-act="aiprov" data-v="groq" aria-pressed="${prov==='groq'}">Groq (consigliato)</button><button type="button" class="chip" data-act="aiprov" data-v="gemini" aria-pressed="${prov==='gemini'}">Gemini</button></div>
+  <p class="hint">Groq è gratis, non chiede la carta e in uso normale non esaurisce mai la quota. Gemini gratuito ha una quota giornaliera rigida: per superarla serve collegare la fatturazione Google.</p>
+  ${steps}
+  <input class="inp" id="gmin" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${prov==='groq'?'Incolla qui la chiave API di Groq':'Incolla qui la chiave API di Gemini'}" value="${esc(key)}">
+  <p class="hint">Resta solo su questo telefono: viene usata per parlare direttamente con ${prov==='groq'?'Groq':'Google'}, non passa da nessun altro posto.</p>
   <div class="row" style="margin-top:12px">${has?`<button class="btn ghost" data-act="gmclear" style="flex:1">Rimuovi chiave</button>`:''}<button class="btn" data-act="gmsave" style="flex:1">Salva</button></div>
   <div class="lbl" style="margin-top:14px">Modello</div>
   <div class="chips"><button type="button" class="chip" data-act="gmmodel" data-v="flash" aria-pressed="${getGM()!=='pro'}">Veloce</button><button type="button" class="chip" data-act="gmmodel" data-v="pro" aria-pressed="${getGM()==='pro'}">Più potente</button></div>
-  <p class="hint">Veloce (Gemini Flash) risponde prima. Più potente (Gemini Pro) ragiona meglio sulla scheda ma è più lento; serve un account Google con abbonamento Google AI Pro/Ultra o fatturazione attiva, altrimenti il coach segnala che il modello non è disponibile.</p>
-  <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="gmtest" style="flex:1">${ic('info',16)}Verifica connessione a Google</button></div>
-  <p class="hint" id="gmtestres">Se il coach non risponde o ci mette troppo, usa questo per capire se il problema è la rete del telefono o la chiave Gemini.</p>`;
+  <p class="hint">${prov==='groq'?'Veloce risponde quasi subito. Più potente ragiona un po\' meglio sulla scheda ma è un filo più lento; restano entrambi gratis, senza bisogno di carta.':'Veloce (Gemini Flash) risponde prima. Più potente (Gemini Pro) ragiona meglio sulla scheda ma è più lento; serve un account Google con fatturazione attiva, altrimenti il coach va spesso in errore.'}</p>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="gmtest" style="flex:1">${ic('info',16)}Verifica connessione</button></div>
+  <p class="hint" id="gmtestres">Se il coach non risponde o ci mette troppo, usa questo per capire se il problema è la rete del telefono o la chiave.</p>`;
 }
-async function testGoogleReachable(){
+async function testProviderReachable(){
+  const prov=getProv();
+  const host=prov==='groq'?'https://api.groq.com/openai/v1/models':'https://www.gstatic.com/generate_204';
   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),6000);
   const t0=Date.now();
   try{
-    await fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store',signal:ctrl.signal});
+    await fetch(host,{mode:'no-cors',cache:'no-store',signal:ctrl.signal});
     return {ok:true,ms:Date.now()-t0};
   }catch(e){
     return {ok:false,ms:Date.now()-t0,aborted:e&&e.name==='AbortError'};
@@ -965,8 +1015,8 @@ function syncGmUi(){
   const band=$('#gmband');if(!band)return;
   if(window.claude){band.hidden=true;return}
   band.hidden=false;
-  const has=!!getGK();
-  $('#gmbandtxt').textContent=has?'Coach collegato a Gemini.':'Qui il coach risponde solo se colleghi una chiave Gemini gratuita.';
+  const has=!!getGRK()||!!getGK();
+  $('#gmbandtxt').textContent=has?'Coach collegato.':'Qui il coach risponde solo se colleghi una chiave gratuita (Groq o Gemini).';
   $('#gmbandbtn').textContent=has?'Gestisci':'Collega';
 }
 async function say(text){
@@ -1718,9 +1768,12 @@ async function sendChat(text){
   $('#v-coach').classList.add('think');$('#status').textContent='Sto pensando';
   const fin=()=>{busy=false;$('#v-coach').classList.remove('think');if(!$('#v-coach').classList.contains('spk'))$('#status').textContent='Pronto'};
   let sample=SAMPLE;if(!sample){$('#status').textContent='Mi collego';sample=await P.sample}
-  const usingGemini=!sample&&!!getGK();
-  if(usingGemini)sample=makeGeminiSample();
-  if(!sample){const off='Qui il coach non può rispondere: serve aprire AllenaTano dentro Claude, oppure collegare una chiave Gemini gratuita (la trovi nel riquadro qui sopra). Intanto posso leggerti la scheda e accompagnarti a voce durante l\'allenamento.';setMsg(m,off);fin();say(off);return}
+  let usedProv=null;
+  if(!sample){
+    if(getProv()==='groq'&&getGRK()){sample=makeGroqSample();usedProv='Groq'}
+    else if(getGK()){sample=makeGeminiSample();usedProv='Gemini'}
+  }
+  if(!sample){const off='Qui il coach non può rispondere: serve aprire AllenaTano dentro Claude, oppure collegare una chiave gratuita (Groq o Gemini, la trovi nel riquadro qui sopra). Intanto posso leggerti la scheda e accompagnarti a voce durante l\'allenamento.';setMsg(m,off);fin();say(off);return}
   const prompt=`${COACH}\n\nSCHEDA ATTUALE (dati dell'utente):\n${planContext()}\n\nCONVERSAZIONE RECENTE:\n${hist||'(nessuna)'}\n\nUTENTE: ${text}\n\nRispondi come Coach.`;
   try{
     const r=await sample(prompt,{cache:false,onText:({text:t})=>{if(t&&!/^Thinking/i.test(t))setMsg(m,t)}});
@@ -1730,12 +1783,12 @@ async function sendChat(text){
     const c=e&&e.code,d=e&&e.detail;
     let msg;
     if(c==='not_granted')msg='Hai negato l\'accesso all\'assistente, quindi non posso rispondere. Puoi riprovare quando vuoi.';
-    else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo'+(d?' ('+d+')':'')+'. Riprova tra qualche istante, oppure passa a "Veloce" nelle impostazioni del coach se stavi usando "Più potente".';
-    else if(c==='bad_key')msg='La chiave Gemini non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
-    else if(c==='not_found')msg='Il modello Gemini configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'. Prova a passare a "Veloce" nel riquadro del coach qui sopra.';
-    else if(c==='network')msg='Non riesco a contattare Gemini da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
-    else if(c==='timeout')msg='Gemini non ha risposto entro 15 secondi: da questa rete il telefono non riesce a raggiungere i server Google in tempo utile (rete lenta, VPN, o un filtro che blocca quel traffico). Prova "Verifica connessione" nel riquadro del coach qui sopra.';
-    else msg='Gemini ha risposto con un errore'+(d?': '+d:'')+'. Riprova tra poco.';
+    else if(c==='rate_limited')msg='Ci sono troppe richieste in poco tempo'+(d?' ('+d+')':'')+'. Riprova tra qualche istante'+(usedProv==='Gemini'?', oppure passa a "Veloce" nelle impostazioni del coach se stavi usando "Più potente"':usedProv==='Groq'?', oppure passa a "Veloce" nelle impostazioni del coach se stavi usando "Più potente"':'')+'.';
+    else if(c==='bad_key')msg='La chiave '+(usedProv||'API')+' non è valida o non ha i permessi giusti'+(d?' ('+d+')':'')+'. Controllala nel riquadro qui sopra, nella pagina del coach.';
+    else if(c==='not_found')msg='Il modello configurato non risulta disponibile con questa chiave'+(d?' ('+d+')':'')+'. Prova a passare a "Veloce" nel riquadro del coach qui sopra.';
+    else if(c==='network')msg='Non riesco a contattare '+(usedProv||'il servizio')+' da qui: può essere un problema di connessione o il browser che blocca la richiesta.';
+    else if(c==='timeout')msg=(usedProv||'Il servizio')+' non ha risposto entro 15 secondi: da questa rete il telefono non riesce a raggiungere i server in tempo utile (rete lenta, VPN, o un filtro che blocca quel traffico). Prova "Verifica connessione" nel riquadro del coach qui sopra.';
+    else msg=(usedProv||'Il servizio')+' ha risposto con un errore'+(d?': '+d:'')+'. Riprova tra poco.';
     setMsg(m,msg);fin();say(msg);
   }
 }
@@ -1758,8 +1811,12 @@ async function generate(){
   if(!kinds.length){toast('Scegli almeno una categoria di attrezzi');return}
   const btn=$('#gb');btn.disabled=true;btn.textContent='Il coach sta preparando la scheda';
   let sample=SAMPLE||await P.sample;
-  if(!sample&&getGK())sample=makeGeminiSample();
-  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Questa funzione serve Claude, oppure una chiave Gemini collegata (riquadro nella pagina del coach)');return}
+  let usedProv=null;
+  if(!sample){
+    if(getProv()==='groq'&&getGRK()){sample=makeGroqSample();usedProv='Groq'}
+    else if(getGK()){sample=makeGeminiSample();usedProv='Gemini'}
+  }
+  if(!sample){btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';toast('Questa funzione serve Claude, oppure una chiave gratuita collegata (Groq o Gemini, riquadro nella pagina del coach)');return}
   const pool=CAT.filter(e=>kinds.includes(e.k));
   const cat=pool.map(e=>`${e.i}|${e.n}|${GN[e.g]}|${e.k}|${e.l}${e.hold?'H':''}`).join('\n');
   const prompt=`Sei un preparatore atletico. Crea una scheda di allenamento per la palestra.
@@ -1796,7 +1853,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
   }catch(e){
     btn.disabled=false;btn.innerHTML=ic('spark',18)+'Crea la scheda';
     const c=e&&e.code,d=e&&e.detail;
-    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco'+(d?' ('+d+')':''):c==='bad_key'?'Chiave Gemini non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello Gemini non disponibile con questa chiave: prova a passare a "Veloce" nelle impostazioni del coach':c==='network'?'Non riesco a contattare Gemini da qui':c==='timeout'?'Gemini non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
+    toast(c==='not_granted'?'Accesso al coach negato':c==='rate_limited'?'Troppe richieste, riprova tra poco'+(d?' ('+d+')':''):c==='bad_key'?'Chiave '+(usedProv||'API')+' non valida'+(d?' ('+d+')':''):c==='not_found'?'Modello non disponibile con questa chiave: prova a passare a "Veloce" nelle impostazioni del coach':c==='network'?'Non riesco a contattare '+(usedProv||'il servizio')+' da qui':c==='timeout'?(usedProv||'Il servizio')+' non ha risposto entro 15 secondi da questa rete':'Non sono riuscito a creare la scheda'+(d?': '+d:'.'));
   }
 }
 
@@ -1812,17 +1869,19 @@ const ACT={
   stats:()=>openSheet(statsHtml(),'stats'),
   histview:b=>{const h=S.hist[+b.dataset.i];if(h)openSheet(histDetailHtml(h),'histview')},
   gmkey:()=>openSheet(gmKeyHtml(),'gmkey'),
-  gmsave:()=>{const v=$('#gmin').value.trim();if(!v){toast('Incolla una chiave prima di salvare');return}setGK(v);closeSheet();toast('Chiave Gemini salvata');syncGmUi()},
-  gmclear:()=>{setGK('');closeSheet();toast('Chiave Gemini rimossa');syncGmUi()},
+  aiprov:b=>{setProv(b.dataset.v);$('#sh').innerHTML=gmKeyHtml()},
+  gmsave:()=>{const v=$('#gmin').value.trim();if(!v){toast('Incolla una chiave prima di salvare');return}if(getProv()==='groq')setGRK(v);else setGK(v);closeSheet();toast('Chiave salvata');syncGmUi()},
+  gmclear:()=>{if(getProv()==='groq')setGRK('');else setGK('');closeSheet();toast('Chiave rimossa');syncGmUi()},
   gmmodel:b=>{setGM(b.dataset.v);$('#sh').innerHTML=gmKeyHtml()},
   gmtest:async b=>{
     const out=$('#gmtestres');if(!b||!out)return;
     b.disabled=true;const old=b.innerHTML;b.innerHTML='Verifico…';
-    const r=await testGoogleReachable();
+    const r=await testProviderReachable();
+    const pn=getProv()==='groq'?'Groq':'Google';
     b.disabled=false;b.innerHTML=old;
     out.textContent=r.ok
-      ?('Google raggiungibile da qui in circa '+r.ms+' ms. Se il coach continua a non rispondere o ci mette troppo, il problema è più probabile nella chiave o nel servizio Gemini che nella rete.')
-      :(r.aborted?'Non riesco a raggiungere i server Google da qui entro 6 secondi: rete assente o troppo lenta, oppure qualcosa la blocca (VPN, filtro famiglia, rete aziendale o scolastica).':'Non riesco proprio a raggiungere i server Google da qui: controlla la connessione del telefono.');
+      ?(pn+' raggiungibile da qui in circa '+r.ms+' ms. Se il coach continua a non rispondere o ci mette troppo, il problema è più probabile nella chiave o nel servizio che nella rete.')
+      :(r.aborted?'Non riesco a raggiungere i server '+pn+' da qui entro 6 secondi: rete assente o troppo lenta, oppure qualcosa la blocca (VPN, filtro famiglia, rete aziendale o scolastica).':'Non riesco proprio a raggiungere i server '+pn+' da qui: controlla la connessione del telefono.');
   },
   backup:()=>openSheet(backupHtml(),'backup'),
   bkcopy:copyBackup,
@@ -1951,8 +2010,8 @@ if(!isStandalone()&&!localStorage.getItem('scheda-palestra-instnudge')){
 if(isStandalone()&&!localStorage.getItem('scheda-palestra-bknudge')){
   setTimeout(()=>{toast('I dati salvati qui possono andare persi: tieni un backup della scheda.',[{t:'Backup',fn:()=>openSheet(backupHtml(),'backup')},{t:'Non ora',fn:()=>{}}],8000);try{localStorage.setItem('scheda-palestra-bknudge','1')}catch(e){}},1600);
 }
-if(!window.claude&&!getGK()&&!localStorage.getItem('scheda-palestra-gmnudge')){
-  setTimeout(()=>{toast('Vuoi che il coach risponda anche da qui? Collega una chiave Gemini gratuita.',[{t:'Collega',fn:()=>openSheet(gmKeyHtml(),'gmkey')},{t:'Non ora',fn:()=>{}}],8000);try{localStorage.setItem('scheda-palestra-gmnudge','1')}catch(e){}},9000);
+if(!window.claude&&!getGK()&&!getGRK()&&!localStorage.getItem('scheda-palestra-gmnudge')){
+  setTimeout(()=>{toast('Vuoi che il coach risponda anche da qui? Collega una chiave Groq gratuita, senza carta.',[{t:'Collega',fn:()=>openSheet(gmKeyHtml(),'gmkey')},{t:'Non ora',fn:()=>{}}],8000);try{localStorage.setItem('scheda-palestra-gmnudge','1')}catch(e){}},9000);
 }
 
 P.tts=cap('tts').then(t=>{TTS=t;ttsChecked=true;if(t){try{t.onState(({state})=>setSpk(state==='speaking'))}catch(e){}}syncVoiceUi();return t});
