@@ -1807,6 +1807,7 @@ function genHtml(){
 }
 function openGen(){openSheet(genHtml(),'gen')}
 async function generate(){
+  if(Wk.ph==='work'||Wk.ph==='rest'){toast('Allenamento in corso: salvo prima i progressi di oggi, poi creo la nuova scheda.');finishWk()}
   const kinds=Object.keys(G.kinds).filter(k=>G.kinds[k]);
   if(!kinds.length){toast('Scegli almeno una categoria di attrezzi');return}
   const btn=$('#gb');btn.disabled=true;btn.textContent='Il coach sta preparando la scheda';
@@ -1839,7 +1840,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
         const it=newItem(ex);
         it.sets=t?1:clamp(Math.round(num(r.serie,3)),1,8);
         it.reps=t?clamp(Math.round(num(r.rip,15)),5,60):ex.hold?clamp(Math.round(num(r.rip,30)),10,120):clamp(Math.round(num(r.rip,10)),1,40);
-        if(!t&&ex.l!=='W'){let kg=Math.round(clamp(num(r.kg,it.kg),0,300)*2)/2;if(ex.l==='B')kg=Math.max(ex.base,kg);it.kg=kg}
+        if(!t&&ex.l!=='W'){let kg=Math.round(clamp(num(r.kg,it.kg),0,300)*2)/2;if(ex.l==='B')kg=Math.max(ex.base,kg);const prevKg=lastKgFor(ex);if(Number.isFinite(prevKg))kg=Math.max(kg,prevKg);it.kg=kg}
         items.push(it);
       });
       const slot=base.find(b=>b.id===chosen[gi]);
