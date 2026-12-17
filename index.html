@@ -741,7 +741,8 @@ const WD=[{id:'lun',n:'Lunedì',s:'Lun'},{id:'mar',n:'Martedì',s:'Mar'},{id:'me
 const WDN={};WD.forEach(w=>WDN[w.id]=w);
 const dayFull=d=>WDN[d.id]?WDN[d.id].n+(d.tag?' · '+d.tag:''):'Giorno';
 const daySpread=n=>{n=Math.max(1,Math.min(7,n));const order=[['lun'],['lun','gio'],['lun','mer','ven'],['lun','mar','gio','ven'],['lun','mar','mer','gio','ven'],['lun','mar','mer','gio','ven','sab'],['lun','mar','mer','gio','ven','sab','dom']];return order[n-1]};
-const S={days:WD.map(w=>({id:w.id,tag:'',items:[]})),day:'lun',tday:'lun',tab:'cat',voice:true,vname:'',rate:1,rest:90,sysnotif:false,bw:75,hist:[],f:{k:'all',g:'all',q:''},chat:[]};
+const todayId=()=>WD[(new Date().getDay()+6)%7].id;
+const S={days:WD.map(w=>({id:w.id,tag:'',items:[]})),day:'lun',tday:todayId(),tab:'cat',voice:true,vname:'',rate:1,rest:90,sysnotif:false,bw:75,hist:[],f:{k:'all',g:'all',q:''},chat:[]};
 function num(v,d){v=Number(v);return Number.isFinite(v)?v:d}
 function applyState(j){
   if(!j||!Array.isArray(j.days)||!j.days.length)return false;
@@ -763,7 +764,7 @@ function applyState(j){
       base[i].items=mkItems(d.items);
     });
   }
-  S.days=base;S.day=base.some(d=>d.id===j.day)?j.day:base[0].id;S.tday=S.day;
+  S.days=base;S.day=base.some(d=>d.id===j.day)?j.day:base[0].id;S.tday=todayId();
   S.voice=j.voice!==false;S.vname=window.claude?(['buttery','airy','glassy','rounded'].includes(j.vname)?j.vname:''):(typeof j.vname==='string'?j.vname.slice(0,80):'');S.rate=clamp(num(j.rate,1),.8,1.3);S.rest=Number.isFinite(j.rest)?clamp(Math.round(j.rest/5)*5,10,600):90;S.sysnotif=j.sysnotif===true&&typeof Notification!=='undefined'&&Notification.permission==='granted';S.bw=Number.isFinite(j.bw)?clamp(j.bw,30,200):75;
   S.hist=Array.isArray(j.hist)?j.hist.filter(h=>h&&typeof h.w==='object').slice(-300).map(h=>({
     d:String(h.d||''),w:h.w,
