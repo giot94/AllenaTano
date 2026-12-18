@@ -1139,7 +1139,7 @@ function openDayMenu(){
   <div class="row"><button class="btn" data-act="daysave">Salva</button><button class="btn ghost" data-act="dayclear">Svuota esercizi</button></div>`,'day');
 }
 function snap(){S.prevDays=JSON.parse(JSON.stringify(S.days));S.prevAt=Date.now()}
-function undo(){if(!S.prevDays)return;const pd=S.prevDays;S.days=pd;S.prevDays=null;S.prevAt=0;save();renderAll()}
+function undo(){if(!S.prevDays)return;const pd=S.prevDays;S.days=pd;S.prevDays=null;S.prevAt=0;S.tday=todayId();save();renderAll()}
 
 /* ---------- catalogo ---------- */
 const KINDS=[['all','Tutti'],['c','Con carrucola'],['s','Senza carrucola'],['b','Corpo libero']];
@@ -1852,7 +1852,7 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
       if(slot&&items.length){slot.tag=String(g.nome||'').slice(0,20);slot.items=items;any=true}
     });
     if(!any)throw new Error('vuota');
-    snap();S.days=base;S.day=chosen[0];S.tday=S.day;save();closeSheet();renderAll();
+    snap();S.days=base;S.day=chosen[0];S.tday=todayId();save();closeSheet();renderAll();
     toast('Scheda creata. Puoi ripristinare quella precedente quando vuoi, dalla scheda stessa.',[{t:'Annulla',fn:undo},{t:'Vedi',fn:()=>setTab('plan')}],7000);
     const nota=String(v.nota||'').trim().slice(0,400);
     if(nota){const m=addMsg('c',nota);say(nota)}
@@ -1921,7 +1921,7 @@ const ACT={
     try{await navigator.clipboard.writeText(t);toast('Scheda copiata negli appunti')}
     catch(e){openSheet(`<div class="sh-h"><h3>Copia la scheda</h3><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div><textarea id="ct" class="inp" style="height:260px;padding:12px;margin-top:12px" readonly>${esc(t)}</textarea><p class="hint">Seleziona il testo e copialo.</p>`,'copy');const ta=$('#ct');ta.focus();ta.select()}
   },
-  go:()=>{S.tday=S.day;setTab('train')},
+  go:()=>{S.tday=todayId();setTab('train')},
   gen:()=>openGen(),
   'g-goal':b=>{G.goal=b.dataset.v;redrawGen()},'g-level':b=>{G.level=b.dataset.v;redrawGen()},'g-days':b=>{G.days=+b.dataset.v;redrawGen()},
   'g-kind':b=>{G.kinds[b.dataset.v]=!G.kinds[b.dataset.v];redrawGen()},
