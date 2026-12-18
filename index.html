@@ -1807,6 +1807,7 @@ function genHtml(){
   <div class="lbl">Livello</div><div class="chips">${ch(['Principiante','Intermedio','Avanzato'],G.level,'g-level')}</div>
   <div class="lbl">Giorni a settimana</div><div class="chips">${ch([2,3,4,5,6],G.days,'g-days')}</div>
   <div class="lbl">Durata allenamento, al netto delle pause</div><div class="chips">${ch([20,30,45,60,75,90],G.netmin,'g-netmin')}</div>
+  <div class="row" style="align-items:center;gap:8px;margin-top:6px"><label class="hint" style="margin:0" for="gnm">oppure a mano:</label><input type="number" id="gnm" class="inp" min="10" max="240" step="5" value="${G.netmin}" style="max-width:90px" aria-label="Durata personalizzata in minuti"><span class="hint" style="margin:0">minuti</span></div>
   <div class="lbl">Attrezzi da usare</div><div class="chips">${['c','s','b'].map(k=>`<button class="chip" data-k="${k}" data-act="g-kind" data-v="${k}" aria-pressed="${G.kinds[k]}" style="${G.kinds[k]?'':''}">${KN[k]}</button>`).join('')}</div>
   <label class="lbl" for="gn">Note, facoltative</label><input class="inp" id="gn" maxlength="140" placeholder="Per esempio: niente squat" value="${esc(G.notes)}">
   <div class="row"><button class="btn" id="gb" data-act="gcreate" style="flex:1">${ic('spark',18)}Crea la scheda</button></div>`;
@@ -1985,8 +1986,10 @@ $('#sh').addEventListener('change',e=>{
 });
 $('#sh').addEventListener('input',e=>{
   if(e.target.id==='gn')G.notes=e.target.value;
+  else if(e.target.id==='gnm')G.netmin=clamp(Math.round(num(e.target.value,G.netmin)),10,240);
   else if(e.target.id==='wkaddq'){wkAddQ=e.target.value;const l=$('#wkaddlist');if(l)l.innerHTML=wkAddResultsHtml()}
 });
+$('#sh').addEventListener('change',e=>{if(e.target.id==='gnm')redrawGen()});
 $('#sh').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='dname'){e.preventDefault();ACT.daysave()}});
 $('#cmp').addEventListener('submit',e=>{e.preventDefault();sendChat()});
 $('#vsel').addEventListener('change',e=>{S.vname=e.target.value;save()});
