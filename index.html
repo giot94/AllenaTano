@@ -67,7 +67,7 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 .chip[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .chip.z{opacity:.45}
 .chip small{font:700 13px var(--fd);opacity:.7;margin-left:6px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:14px;font-weight:700;background:var(--ac);color:var(--ac-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:14px;font-weight:700;background:var(--ac);color:var(--ac-ink);text-decoration:none;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--tx);border:1px solid var(--line)}
 .btn.sm{padding:9px 14px;font-size:14px;border-radius:12px}
 .btn.big{width:100%;padding:20px;font:800 28px/1 var(--fd);letter-spacing:.05em;text-transform:uppercase;border-radius:18px}
@@ -1218,7 +1218,7 @@ function renderPlan(){
     if(T.cardio)rows.push(`<div class="br"><span>Cardio</span><i><b style="width:100%"></b></i><em>${T.cardio}'</em></div>`);
     h+=`<div class="lbl" style="margin:0 16px 8px">Serie per gruppo muscolare</div><div class="bars">${rows.join('')}</div>`;
     h+=d.items.map((it,i)=>rowHtml(it,i,d.items.length)).join('');
-    h+=`<div class="acts2"><button class="btn ghost sm" data-act="copy">${ic('copy',16)}Copia la scheda</button><button class="btn ghost sm" data-act="gen">${ic('spark',16)}Crea con il coach</button><button class="btn ghost sm" data-act="go">${ic('go',16)}Allenati</button><button class="btn ghost sm" data-act="printplan">${ic('save',16)}Stampa / PDF</button></div>${prevBar}<p class="hint" style="margin:10px 16px 0">Tocca il giorno attivo per etichettarlo o svuotarlo. Il volume conta serie, ripetizioni e carico.</p>`;
+    h+=`<div class="acts2"><button class="btn ghost sm" data-act="copy">${ic('copy',16)}Copia la scheda</button><button class="btn ghost sm" data-act="gen">${ic('spark',16)}Crea con il coach</button><button class="btn ghost sm" data-act="go">${ic('go',16)}Allenati</button><a class="btn ghost sm" data-act="printplan" href="#" target="_blank" rel="noopener">${ic('save',16)}Stampa / PDF</a></div>${prevBar}<p class="hint" style="margin:10px 16px 0">Tocca il giorno attivo per etichettarlo o svuotarlo. Il volume conta serie, ripetizioni e carico.</p>`;
   }
   $('#plan').innerHTML=h;
 }
@@ -1299,19 +1299,7 @@ ${bannerImg}
 </div>
 </body></html>`;
 }
-async function openPrintDoc(subtitle,bodyHtml){
-  const w=window.open('','_blank');
-  if(!w){toast('Il telefono ha bloccato la nuova scheda: consenti i popup per AllenaTano e riprova.');return}
-  w.document.open();
-  w.document.write('<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif;color:#8c7f68;background:#f3ead9">Preparazione in corso…</body>');
-  w.document.close();
-  const assets=await loadPrintAssets();
-  const html=printDocShell(subtitle,bodyHtml,assets);
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
-}
-async function printScheda(){
+function schedaBodyHtml(){
   const days=S.days.filter(d=>d.items.length);
   const blocks=days.map(d=>{
     const rows=d.items.map((it,i)=>{
@@ -1321,10 +1309,10 @@ async function printScheda(){
     }).join('');
     return `<div class="block"><h2>${esc(dayFull(d))}</h2><table>${rows}</table></div>`;
   }).join('');
-  await openPrintDoc('Scheda di allenamento',blocks||'<p class="empty">La scheda è vuota.</p>');
+  return blocks||'<p class="empty">La scheda è vuota.</p>';
 }
-async function printStats(){
-  if(!S.hist.length){await openPrintDoc('Statistiche','<p class="empty">Nessun allenamento registrato.</p>');return}
+function statsBodyHtml(){
+  if(!S.hist.length)return '<p class="empty">Nessun allenamento registrato.</p>';
   const all=histAllTime(),wk=histAgg(weekStartStr()),mo=histAgg(monthStartStr());
   const stat3=(label,a)=>`<div class="stat"><b>${a.n}</b><span>${esc(label)}</span></div>`;
   const summary=`<div class="stats3">${stat3('Da sempre',all)}${stat3('Questo mese',mo)}${stat3('Questa settimana',wk)}</div>`;
@@ -1343,7 +1331,15 @@ async function printStats(){
     }).join('');
     return `<div class="block"><h2>${title}</h2><div class="chips"><b>${h.sets||0}</b>&nbsp;serie · <b>${fmtVol(h.vol||0)}</b>&nbsp;kg · <b>${h.kcal||0}</b>&nbsp;kcal · <b>${h.min||0}</b>&nbsp;min</div><table>${exRows}</table></div>`;
   }).join('');
-  await openPrintDoc('Statistiche',summary+rows);
+  return summary+rows;
+}
+function prepPrintLink(a,subtitle,bodyHtml){
+  if(!a)return;
+  if(a._url)try{URL.revokeObjectURL(a._url)}catch(e){}
+  const assets=PRINT_ASSETS||{banner:null,bg:null};
+  const html=printDocShell(subtitle,bodyHtml,assets);
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.href=url;a._url=url;
 }
 
 /* ---------- carichi ---------- */
@@ -1787,7 +1783,7 @@ function statsHtml(){
   const gvMax=gv.length?gv[0].vol:0;
   const gvRows=gv.map(g=>`<div class="gvrow"><span class="gv-nm">${esc(g.name)}</span><div class="gv-bar"><div style="width:${gvMax?Math.round(g.vol/gvMax*100):0}%"></div></div><span class="gv-v">${fmtVol(Math.round(g.vol))} kg</span></div>`).join('');
   return `<div class="sh-h"><div><h3>Statistiche</h3><p>${S.hist.length} allenamenti registrati in tutto.</p></div><button class="iconb" data-act="shclose" aria-label="Chiudi">${ic('x')}</button></div>
-  <div class="row"><button class="btn ghost sm" data-act="printstats">${ic('save',16)}Stampa / PDF</button></div>
+  <div class="row"><a class="btn ghost sm" data-act="printstats" href="#" target="_blank" rel="noopener">${ic('save',16)}Stampa / PDF</a></div>
   <div style="margin:14px 0">${statCard('Da sempre',all)}</div>
   <div class="statgrid">${statCard('Questa settimana',wk)}${statCard('Questo mese',mo)}</div>
   ${recs?`<div class="lbl" style="margin-top:18px">Record personali</div><div class="reclist">${recs}</div>`:''}
@@ -1991,8 +1987,8 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
 const ACT={
   tab:b=>setTab(b.dataset.t),
   restoreprev:()=>{if(!S.prevDays)return;undo();renderAll();toast('Scheda precedente ripristinata.')},
-  printplan:()=>printScheda(),
-  printstats:()=>printStats(),
+  printplan:b=>prepPrintLink(b,'Scheda di allenamento',schedaBodyHtml()),
+  printstats:b=>prepPrintLink(b,'Statistiche',statsBodyHtml()),
   voice:()=>{S.voice=!S.voice;if(!S.voice)stopSpeak();save();syncVoiceUi()},
   day:b=>{const id=b.dataset.d;if(id===S.day){openDayMenu()}else{S.day=id;save();renderDays();renderList();renderPlan()}},
   daysave:()=>{const v=$('#dname').value.trim();curDay().tag=v.slice(0,20);save();renderAll();closeSheet()},
@@ -2138,6 +2134,7 @@ if(window.claude)$('#vsel').value=S.vname;$('#vrate').value=S.rate;
 populateVoiceSelect();
 if(!window.claude&&'speechSynthesis' in window)speechSynthesis.onvoiceschanged=populateVoiceSelect;
 renderDock();renderAll();renderQk();syncVoiceUi();syncGmUi();
+loadPrintAssets();
 addMsg('c','Sono il tuo coach. Ti leggo la scheda, ti guido serie per serie, rispondo ai dubbi sui carichi e posso crearti una scheda da zero. Parla o scrivi.');
 if(!isStandalone()&&!localStorage.getItem('scheda-palestra-instnudge')){
   setTimeout(()=>{toast('Puoi mettere AllenaTano sulla Home del telefono come un\'app',[{t:'Installa',fn:()=>openSheet(installHtml(),'install')},{t:'Non ora',fn:()=>{}}],7000);try{localStorage.setItem('scheda-palestra-instnudge','1')}catch(e){}},1600);
