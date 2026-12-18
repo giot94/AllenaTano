@@ -440,22 +440,8 @@ header.top.nobanner .hdrow small{display:none}
 .slab{flex:none;height:26px;border-radius:5px;background:linear-gradient(#3a3f4a,#2a2e37);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font:700 14px var(--fd);color:var(--mu);width:100%}
 .slab.up{background:linear-gradient(#5b6270,#454b58);color:var(--tx)}
 .slab.pin{background:linear-gradient(var(--ac),#d9441b);color:var(--ac-ink)}
-#printarea{display:none}
-@media print{
-  body *{visibility:hidden}
-  #printarea,#printarea *{visibility:visible}
-  #printarea{display:block;position:absolute;left:0;top:0;width:100%;margin:0;padding:12mm;color:#111;background:#fff;font:14px/1.4 var(--fs,system-ui,sans-serif)}
-  #printarea h1{font-size:20px;margin:0 0 2mm}
-  #printarea h2{font-size:15px;margin:6mm 0 2mm;border-bottom:1px solid #ccc;padding-bottom:1mm}
-  #printarea p.sub{margin:0 0 4mm;color:#555}
-  #printarea table{width:100%;border-collapse:collapse;margin-bottom:4mm}
-  #printarea th,#printarea td{text-align:left;padding:1.2mm 2mm;border-bottom:1px solid #ddd;font-size:12px}
-  #printarea .pblock{page-break-inside:avoid;margin-bottom:5mm}
-  #printarea .psum{display:flex;gap:6mm;margin-bottom:2mm;font-size:12px;color:#333}
-}
 </style>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sh"></div></div></div>
-<div id="printarea"></div>
 
 <script>
 (()=>{
@@ -1244,6 +1230,58 @@ function planText(){
   }).join('\n')).join('\n\n');
 }
 function todayFull(){return new Date().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})}
+function printDocShell(subtitle,bodyHtml){
+  return `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllenaTano — ${esc(subtitle)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Inter:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f3ead9;--pg:#fffdf9;--line:#e6d9ba;--tx:#241c12;--mu:#8c7f68;--ac:#0fae5a;--ac-dk:#0a7a40}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.toolbar{position:sticky;top:0;z-index:9;display:flex;justify-content:center;gap:10px;padding:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toolbar button{font:800 14px Inter,sans-serif;border:none;border-radius:10px;padding:10px 18px;background:var(--ac);color:#06371d;cursor:pointer}
+.toolbar button.ghost{background:transparent;border:1px solid var(--line);color:var(--tx)}
+.page{max-width:720px;margin:18px auto 60px;background:var(--pg);border-radius:14px;box-shadow:0 2px 18px rgba(36,28,18,.1);padding:28px 30px 36px}
+.brand{display:flex;align-items:baseline;gap:8px;margin:0 0 2px}
+.brand b{font:900 34px/1 'Big Shoulders Display',Impact,sans-serif;color:var(--tx);letter-spacing:.5px}
+.brand b.ac{color:var(--ac-dk)}
+.kicker{font:800 12px/1 Inter,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:var(--mu);margin:0 0 14px}
+.sub{margin:0 0 20px;color:var(--mu);font-size:13px}
+h2{font:900 18px 'Big Shoulders Display',Impact,sans-serif;letter-spacing:.3px;margin:22px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--ac)}
+table{width:100%;border-collapse:collapse;margin:0 0 4px}
+td{padding:6px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+td:last-child{text-align:right;color:var(--mu);white-space:nowrap;padding-left:10px}
+.block{page-break-inside:avoid;margin-bottom:6px}
+.stats3{display:flex;gap:10px;margin:0 0 18px}
+.stat{flex:1;background:var(--bg);border-radius:10px;padding:10px 12px;text-align:center}
+.stat b{display:block;font:900 20px 'Big Shoulders Display',Impact,sans-serif;color:var(--ac-dk)}
+.stat span{font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:12px;color:var(--mu)}
+.chips b{color:var(--tx)}
+.empty{color:var(--mu);font-style:italic}
+@media print{
+  .toolbar{display:none}
+  body{background:#fff}
+  .page{box-shadow:none;border-radius:0;margin:0;padding:0;max-width:none}
+  @page{margin:14mm 12mm}
+}
+</style></head><body>
+<div class="toolbar"><button onclick="window.print()">Stampa / Salva come PDF</button><button class="ghost" onclick="window.close()">Chiudi</button></div>
+<div class="page">
+<p class="kicker">AllenaTano · ${esc(subtitle)}</p>
+<div class="brand"><b>Allena</b><b class="ac">Tano</b></div>
+<p class="sub">${esc(todayFull())}</p>
+${bodyHtml}
+</div>
+</body></html>`;
+}
+function openPrintDoc(subtitle,bodyHtml){
+  const html=printDocShell(subtitle,bodyHtml);
+  const blob=new Blob([html],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  if(!w){toast('Il telefono ha bloccato la nuova scheda: consenti i popup per AllenaTano e riprova.')}
+}
 function printScheda(){
   const days=S.days.filter(d=>d.items.length);
   const blocks=days.map(d=>{
@@ -1252,33 +1290,31 @@ function printScheda(){
       const q=ex.l==='T'?`${fmt(it.reps)} min`:`${fmt(it.sets)} × ${fmt(it.reps)}${ex.hold?' sec':''}${it.kg>0?' · '+fmt(it.kg)+' kg':ex.l==='W'?' · corpo libero':''}`;
       return `<tr><td>${i+1}. ${esc(ex.n)}</td><td>${esc(q)}</td></tr>`;
     }).join('');
-    return `<div class="pblock"><h2>${esc(dayFull(d))}</h2><table>${rows}</table></div>`;
+    return `<div class="block"><h2>${esc(dayFull(d))}</h2><table>${rows}</table></div>`;
   }).join('');
-  $('#printarea').innerHTML=`<h1>AllenaTano — Scheda di allenamento</h1><p class="sub">${esc(todayFull())}</p>${blocks||'<p>La scheda è vuota.</p>'}`;
-  window.print();
+  openPrintDoc('Scheda di allenamento',blocks||'<p class="empty">La scheda è vuota.</p>');
 }
 function printStats(){
-  if(!S.hist.length){$('#printarea').innerHTML=`<h1>AllenaTano — Statistiche</h1><p class="sub">${esc(todayFull())}</p><p>Nessun allenamento registrato.</p>`;window.print();return}
+  if(!S.hist.length){openPrintDoc('Statistiche','<p class="empty">Nessun allenamento registrato.</p>');return}
   const all=histAllTime(),wk=histAgg(weekStartStr()),mo=histAgg(monthStartStr());
-  const summary=`<div class="psum"><span><b>Da sempre:</b> ${all.n} allenamenti · ${fmtVol(all.vol)} kg · ${fmtVol(all.kcal)} kcal · ${fmtVol(all.min)} min</span></div>
-  <div class="psum"><span><b>Questa settimana:</b> ${wk.n} allenamenti · ${fmtVol(wk.vol)} kg</span><span><b>Questo mese:</b> ${mo.n} allenamenti · ${fmtVol(mo.vol)} kg</span></div>`;
+  const stat3=(label,a)=>`<div class="stat"><b>${a.n}</b><span>${esc(label)}</span></div>`;
+  const summary=`<div class="stats3">${stat3('Da sempre',all)}${stat3('Questo mese',mo)}${stat3('Questa settimana',wk)}</div>`;
   const list=S.hist.slice().reverse();
   const rows=list.map(h=>{
     const d=WDN[h.day];
-    const title=`${fmtHistDate(h.d)} — ${d?d.n:''}${h.tag?' · '+esc(h.tag):''}`;
+    const title=`${esc(fmtHistDate(h.d))} — ${d?esc(d.n):''}${h.tag?' · '+esc(h.tag):''}`;
     if(isLegacyHist(h)){
       const names=Object.keys(h.w||{}).map(id=>EX[id]?EX[id].n:null).filter(Boolean);
-      return `<div class="pblock"><h2>${title}</h2><p>${names.length?esc(names.join(', ')):'Allenamento registrato prima delle statistiche dettagliate.'}</p></div>`;
+      return `<div class="block"><h2>${title}</h2><p>${names.length?esc(names.join(', ')):'Allenamento registrato prima delle statistiche dettagliate.'}</p></div>`;
     }
     const exRows=(h.ex||[]).map(e=>{
       const ex=EX[e.id];if(!ex)return '';
       const q=e.kg!=null?`${fmt(e.sets)} × ${fmt(e.reps)} · ${fmt(e.kg)} kg`:`${fmt(e.reps)} min`;
       return `<tr><td>${esc(ex.n)}${e.ax?' (extra)':''}</td><td>${esc(q)}</td></tr>`;
     }).join('');
-    return `<div class="pblock"><h2>${title}</h2><div class="psum"><span>${h.sets||0} serie</span><span>${fmtVol(h.vol||0)} kg</span><span>${h.kcal||0} kcal</span><span>${h.min||0} min</span></div><table>${exRows}</table></div>`;
+    return `<div class="block"><h2>${title}</h2><div class="chips"><b>${h.sets||0}</b>&nbsp;serie · <b>${fmtVol(h.vol||0)}</b>&nbsp;kg · <b>${h.kcal||0}</b>&nbsp;kcal · <b>${h.min||0}</b>&nbsp;min</div><table>${exRows}</table></div>`;
   }).join('');
-  $('#printarea').innerHTML=`<h1>AllenaTano — Statistiche</h1><p class="sub">${esc(todayFull())}</p>${summary}${rows}`;
-  window.print();
+  openPrintDoc('Statistiche',summary+rows);
 }
 
 /* ---------- carichi ---------- */
