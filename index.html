@@ -742,7 +742,7 @@ const WDN={};WD.forEach(w=>WDN[w.id]=w);
 const dayFull=d=>WDN[d.id]?WDN[d.id].n+(d.tag?' · '+d.tag:''):'Giorno';
 const daySpread=n=>{n=Math.max(1,Math.min(7,n));const order=[['lun'],['lun','gio'],['lun','mer','ven'],['lun','mar','gio','ven'],['lun','mar','mer','gio','ven'],['lun','mar','mer','gio','ven','sab'],['lun','mar','mer','gio','ven','sab','dom']];return order[n-1]};
 const todayId=()=>WD[(new Date().getDay()+6)%7].id;
-const S={days:WD.map(w=>({id:w.id,tag:'',items:[]})),day:'lun',tday:todayId(),tab:'cat',voice:true,vname:'',rate:1,rest:90,sysnotif:false,bw:75,hist:[],f:{k:'all',g:'all',q:''},chat:[]};
+const S={days:WD.map(w=>({id:w.id,tag:'',items:[]})),day:'lun',tday:todayId(),tab:'cat',voice:true,vname:'',rate:1,rest:90,sysnotif:false,bw:75,hist:[],prevDays:null,prevAt:0,f:{k:'all',g:'all',q:''},chat:[]};
 function num(v,d){v=Number(v);return Number.isFinite(v)?v:d}
 function applyState(j){
   if(!j||!Array.isArray(j.days)||!j.days.length)return false;
@@ -776,12 +776,17 @@ function applyState(j){
     kcal:Number.isFinite(h.kcal)?h.kcal:0,
     ex:Array.isArray(h.ex)?h.ex.filter(e=>e&&typeof e.id==='string'&&EX[e.id]).map(e=>({id:e.id,sets:Number.isFinite(e.sets)?e.sets:0,reps:Number.isFinite(e.reps)?e.reps:0,kg:Number.isFinite(e.kg)?e.kg:null,ax:e.ax?1:0})):[]
   })):[];
+  S.prevDays=null;S.prevAt=0;
+  if(Array.isArray(j.prevDays)&&j.prevDays.length&&j.prevDays.every(d=>d&&wdIds.has(d.id))&&Number.isFinite(j.prevAt)){
+    S.prevDays=j.prevDays.map(d=>({id:d.id,tag:String(d.tag||'').slice(0,20),items:mkItems(d.items)}));
+    S.prevAt=j.prevAt;
+  }
   return true;
 }
 function load(){
   try{applyState(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify({days:S.days,day:S.day,voice:S.voice,vname:S.vname,rate:S.rate,rest:S.rest,sysnotif:S.sysnotif,bw:S.bw,hist:S.hist}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({days:S.days,day:S.day,voice:S.voice,vname:S.vname,rate:S.rate,rest:S.rest,sysnotif:S.sysnotif,bw:S.bw,hist:S.hist,prevDays:S.prevDays||null,prevAt:S.prevAt||0}))}catch(e){}}
 const curDay=()=>S.days.find(d=>d.id===S.day)||S.days[0];
 function findItem(u){for(const d of S.days){const it=d.items.find(x=>x.u===u);if(it)return it}if(Wk.extra){const it=Wk.extra.find(x=>x.u===u);if(it)return it}return null}
 
@@ -1056,7 +1061,7 @@ function installHtml(){
 }
 
 /* ---------- backup/ripristino ---------- */
-function backupPayload(){return JSON.stringify({v:1,ts:new Date().toISOString(),days:S.days,day:S.day,voice:S.voice,vname:S.vname,rate:S.rate,rest:S.rest,sysnotif:S.sysnotif,bw:S.bw,hist:S.hist})}
+function backupPayload(){return JSON.stringify({v:1,ts:new Date().toISOString(),days:S.days,day:S.day,voice:S.voice,vname:S.vname,rate:S.rate,rest:S.rest,sysnotif:S.sysnotif,bw:S.bw,hist:S.hist,prevDays:S.prevDays||null,prevAt:S.prevAt||0})}
 async function copyBackup(){
   const t=backupPayload();
   try{await navigator.clipboard.writeText(t);try{localStorage.setItem('scheda-palestra-lastbackup',new Date().toISOString())}catch(e){}toast('Backup copiato: incollalo in Note o in un messaggio a te stesso.')}
@@ -1133,9 +1138,8 @@ function openDayMenu(){
   <label class="lbl" for="dname">Etichetta (facoltativa)</label><input id="dname" class="inp" maxlength="20" placeholder="es. Push, Gambe, Cardio" value="${esc(d.tag||'')}">
   <div class="row"><button class="btn" data-act="daysave">Salva</button><button class="btn ghost" data-act="dayclear">Svuota esercizi</button></div>`,'day');
 }
-let undoSnap=null;
-const snap=()=>JSON.stringify({days:S.days,day:S.day});
-function undo(){if(!undoSnap)return;const j=JSON.parse(undoSnap);S.days=j.days;S.day=j.day;S.tday=j.day;undoSnap=null;save();renderAll()}
+function snap(){S.prevDays=JSON.parse(JSON.stringify(S.days));S.prevAt=Date.now()}
+function undo(){if(!S.prevDays)return;const pd=S.prevDays;S.days=pd;S.prevDays=null;S.prevAt=0;save();renderAll()}
 
 /* ---------- catalogo ---------- */
 const KINDS=[['all','Tutti'],['c','Con carrucola'],['s','Senza carrucola'],['b','Corpo libero']];
@@ -1203,8 +1207,9 @@ function renderPlan(){
   renderDays();
   const d=curDay(),T=totals(d);
   let h='';
+  const prevBar=S.prevDays?`<div class="row" style="margin:10px 16px 0;align-items:center;gap:8px;flex-wrap:wrap"><span class="hint" style="margin:0">C'è una scheda precedente, salvata prima dell'ultima modifica del coach.</span><button class="btn ghost sm" data-act="restoreprev">Ripristina quella di prima</button></div>`:'';
   if(!d.items.length){
-    h=`<div class="empty">Questo giorno è vuoto.<div class="row" style="justify-content:center"><button class="btn" data-act="tab" data-t="cat">Scegli gli strumenti</button><button class="btn ghost" data-act="gen">${ic('spark',18)}Crea con il coach</button></div></div>`;
+    h=`<div class="empty">Questo giorno è vuoto.<div class="row" style="justify-content:center"><button class="btn" data-act="tab" data-t="cat">Scegli gli strumenti</button><button class="btn ghost" data-act="gen">${ic('spark',18)}Crea con il coach</button></div></div>${prevBar}`;
   }else{
     h=`<div class="cell" style="max-width:260px;margin:4px 16px 8px"><span class="cl">Il tuo peso, per stimare le calorie</span><div class="step"><button type="button" data-act="bwstep" data-dl="-1" aria-label="Meno peso corporeo">${ic('minus',16)}</button><output>${S.bw} kg</output><button type="button" data-act="bwstep" data-dl="1" aria-label="Più peso corporeo">${ic('plus',16)}</button></div></div>
     <div class="sum"><div><b>${T.n}</b><span>Esercizi</span></div><div><b>${T.sets}</b><span>Serie</span></div><div><b>${fmtVol(T.vol)}</b><span>Volume kg</span></div><div><b>${T.min}</b><span>Minuti</span></div><div><b>${T.kcal}</b><span>Calorie</span></div></div>`;
@@ -1213,7 +1218,7 @@ function renderPlan(){
     if(T.cardio)rows.push(`<div class="br"><span>Cardio</span><i><b style="width:100%"></b></i><em>${T.cardio}'</em></div>`);
     h+=`<div class="lbl" style="margin:0 16px 8px">Serie per gruppo muscolare</div><div class="bars">${rows.join('')}</div>`;
     h+=d.items.map((it,i)=>rowHtml(it,i,d.items.length)).join('');
-    h+=`<div class="acts2"><button class="btn ghost sm" data-act="copy">${ic('copy',16)}Copia la scheda</button><button class="btn ghost sm" data-act="gen">${ic('spark',16)}Crea con il coach</button><button class="btn ghost sm" data-act="go">${ic('go',16)}Allenati</button></div><p class="hint" style="margin:10px 16px 0">Tocca il giorno attivo per etichettarlo o svuotarlo. Il volume conta serie, ripetizioni e carico.</p>`;
+    h+=`<div class="acts2"><button class="btn ghost sm" data-act="copy">${ic('copy',16)}Copia la scheda</button><button class="btn ghost sm" data-act="gen">${ic('spark',16)}Crea con il coach</button><button class="btn ghost sm" data-act="go">${ic('go',16)}Allenati</button></div>${prevBar}<p class="hint" style="margin:10px 16px 0">Tocca il giorno attivo per etichettarlo o svuotarlo. Il volume conta serie, ripetizioni e carico.</p>`;
   }
   $('#plan').innerHTML=h;
 }
@@ -1847,8 +1852,8 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
       if(slot&&items.length){slot.tag=String(g.nome||'').slice(0,20);slot.items=items;any=true}
     });
     if(!any)throw new Error('vuota');
-    undoSnap=snap();S.days=base;S.day=chosen[0];S.tday=S.day;save();closeSheet();renderAll();
-    toast('Scheda creata',[{t:'Annulla',fn:undo},{t:'Vedi',fn:()=>setTab('plan')}],7000);
+    snap();S.days=base;S.day=chosen[0];S.tday=S.day;save();closeSheet();renderAll();
+    toast('Scheda creata. Puoi ripristinare quella precedente quando vuoi, dalla scheda stessa.',[{t:'Annulla',fn:undo},{t:'Vedi',fn:()=>setTab('plan')}],7000);
     const nota=String(v.nota||'').trim().slice(0,400);
     if(nota){const m=addMsg('c',nota);say(nota)}
   }catch(e){
@@ -1861,10 +1866,11 @@ Rispondi solo con JSON: {"giorni":[{"nome":"etichetta breve del giorno, es. Push
 /* ---------- azioni ---------- */
 const ACT={
   tab:b=>setTab(b.dataset.t),
+  restoreprev:()=>{if(!S.prevDays)return;undo();renderAll();toast('Scheda precedente ripristinata.')},
   voice:()=>{S.voice=!S.voice;if(!S.voice)stopSpeak();save();syncVoiceUi()},
   day:b=>{const id=b.dataset.d;if(id===S.day){openDayMenu()}else{S.day=id;save();renderDays();renderList();renderPlan()}},
   daysave:()=>{const v=$('#dname').value.trim();curDay().tag=v.slice(0,20);save();renderAll();closeSheet()},
-  dayclear:()=>{undoSnap=snap();curDay().items=[];save();closeSheet();renderAll();toast('Giorno svuotato',[{t:'Annulla',fn:undo}])},
+  dayclear:()=>{snap();curDay().items=[];save();closeSheet();renderAll();toast('Giorno svuotato',[{t:'Annulla',fn:undo}])},
   shclose:closeSheet,shdone:closeSheet,
   install:()=>openSheet(installHtml(),'install'),
   stats:()=>openSheet(statsHtml(),'stats'),
@@ -1909,7 +1915,7 @@ const ACT={
   tech2:b=>{const ex=EX[b.dataset.id];if(ex)openSheet(techHtml(ex),'tech')},
   bwstep:b=>{S.bw=clamp(S.bw+(+b.dataset.dl),30,200);save();renderPlan()},
   up:b=>mv(b.dataset.u,-1),dn:b=>mv(b.dataset.u,1),
-  rm:b=>{const d=curDay(),i=d.items.findIndex(x=>x.u===b.dataset.u);if(i<0)return;undoSnap=snap();d.items.splice(i,1);save();keepScroll(renderPlan);renderDays();toast('Esercizio rimosso',[{t:'Annulla',fn:undo}])},
+  rm:b=>{const d=curDay(),i=d.items.findIndex(x=>x.u===b.dataset.u);if(i<0)return;snap();d.items.splice(i,1);save();keepScroll(renderPlan);renderDays();toast('Esercizio rimosso',[{t:'Annulla',fn:undo}])},
   copy:async()=>{
     const t=planText();if(!t){toast('La scheda è vuota');return}
     try{await navigator.clipboard.writeText(t);toast('Scheda copiata negli appunti')}
