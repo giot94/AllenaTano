@@ -927,7 +927,7 @@ async function groqRaw(prompt,json){
 function makeGroqSample(){
   const fn=async prompt=>({text:await groqRaw(prompt,false)});
   fn.json=async prompt=>{
-    const t=await groqRaw(prompt,true);
+    const t=await groqRaw(prompt,false);
     try{return JSON.parse(t)}catch(e){const m=t.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw Object.assign(new Error('json'),{code:'error'})}
   };
   return fn;
