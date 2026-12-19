@@ -69,7 +69,7 @@ button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-c
 .lbl{font:700 11px var(--ft);letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px}
 .hint{color:var(--mu);font-size:13px;margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px;white-space:nowrap}
+.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .chip[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .chip.z{opacity:.45}
 .chip small{font:700 13px var(--fd);opacity:.7;margin-left:6px}
@@ -502,6 +502,7 @@ const ic=(n,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="no
 const GR=[['pet','Petto'],['dor','Dorso'],['spa','Spalle'],['bic','Bicipiti'],['tri','Tricipiti'],['qua','Quadricipiti'],['fem','Femorali'],['glu','Glutei e adduttori'],['pol','Polpacci'],['add','Addome'],['car','Cardio']];
 const GN=Object.fromEntries(GR);
 const KN={c:'Carrucola',s:'Senza carrucola',b:'Corpo libero'};
+const KI={c:'pulley',s:'dumbbell',b:'body'};
 const WL={S:'Pila',B:'Carico',P:'Carico',D:'Manubri',W:'Zavorra'};
 /* gruppo|tipo(c carrucola, s senza, b corpo libero)|carico(S pila, B bilanciere, P dischi, D manubri, W corpo libero, T cardio)|esercizio|attrezzo|flag(H tenuta, E EZ, M multipower) */
 const RAW=`pet|c|S|Croci ai cavi alti|Cavi incrociati
@@ -1914,7 +1915,7 @@ function genHtml(){
   <div class="lbl">Giorni a settimana</div><div class="chips">${ch([2,3,4,5,6],G.days,'g-days')}</div>
   <div class="lbl">Durata allenamento, al netto delle pause</div><div class="chips">${ch([20,30,45,60,75,90],G.netmin,'g-netmin')}</div>
   <div class="row" style="align-items:center;gap:8px;margin-top:6px"><label class="hint" style="margin:0" for="gnm">oppure a mano:</label><input type="number" id="gnm" class="inp" min="10" max="240" step="5" value="${G.netmin}" style="max-width:90px" aria-label="Durata personalizzata in minuti"><span class="hint" style="margin:0">minuti</span></div>
-  <div class="lbl">Attrezzi da usare</div><div class="chips">${['c','s','b'].map(k=>`<button class="chip" data-k="${k}" data-act="g-kind" data-v="${k}" aria-pressed="${G.kinds[k]}" style="${G.kinds[k]?'':''}">${KN[k]}</button>`).join('')}</div>
+  <div class="lbl">Attrezzi da usare</div><div class="chips">${['c','s','b'].map(k=>`<button class="chip" data-k="${k}" data-act="g-kind" data-v="${k}" aria-pressed="${G.kinds[k]}">${ic(KI[k],16)}<span>${KN[k]}</span></button>`).join('')}</div>
   <label class="lbl" for="gn">Note, facoltative</label><input class="inp" id="gn" maxlength="140" placeholder="Per esempio: niente squat" value="${esc(G.notes)}">
   <div class="row"><button class="btn" id="gb" data-act="gcreate" style="flex:1">${ic('spark',18)}Crea la scheda</button></div>`;
 }
